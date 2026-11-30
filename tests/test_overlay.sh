@@ -51,4 +51,56 @@ set -e
 [[ $rc -eq 5 ]]
 grep -q 'unresolved orchestration overlay conflicts' "$TMP/bootstrap.err"
 
+# Reinstalling Mission Control from a fresh main layout keeps both pieces of Git Graph.
+python3 - "$SOURCE" "$TMP" <<'PY'
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+source, temp = map(Path, sys.argv[1:])
+home = temp / "app"
+layouts = home / "layouts"
+layouts.mkdir(parents=True)
+
+def block(id, mod):
+    return {"id": id, "type": "block", "content": {"mod": mod}}
+
+main = {"id": "root", "type": "column", "children": [
+    block("tabs", "tabs"),
+    {"id": "work-body", "type": "row", "children": [
+        {"id": "panel", "type": "column", "children": [
+            {"id": "panel-body", "type": "stack", "children": [block("files", "files")]}
+        ]}
+    ]}
+]}
+(layouts / "main.json").write_text(json.dumps(main))
+mission = layouts / "gsd-mission-control.json"
+env = dict(os.environ, HERDR_APP_HOME=str(home), HERDR_APP_BIN=str(temp / "no-herdr"))
+
+def install():
+    subprocess.run([source / "scripts/herdr-app-install.sh"], env=env, check=True,
+                   capture_output=True, text=True)
+    tabs, body = json.loads(mission.read_text())["children"]
+    panel, dashboard = body["children"]
+    assert dashboard["content"]["mod"] == "gsd-mission-control"
+    return tabs, panel["children"][0]["children"]
+
+tabs, panels = install()
+assert tabs == block("tabs", "tabs")
+assert panels == [block("files", "files")]
+
+previous = json.loads(mission.read_text())
+tabs, body = previous["children"]
+tabs["content"]["mod"] = "tabs-graph"
+graph = block("graph", "git-graph")
+body["children"][0]["children"][0]["children"].append(graph)
+mission.write_text(json.dumps(previous))
+for _ in range(2):
+    tabs, panels = install()
+    assert tabs == block("tabs", "tabs-graph")
+    assert panels == [block("files", "files"), graph]
+PY
+
 echo "overlay test: PASS"

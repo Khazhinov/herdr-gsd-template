@@ -56,7 +56,8 @@ def walk(n):
     yield n
     for c in n.get("children", []):
         yield from walk(c)
-old = find(json.loads(out.read_text()), "sidebar") if out.exists() else None
+previous = json.loads(out.read_text()) if out.exists() else {}
+old = find(previous, "sidebar")
 new = find(main, "sidebar")
 if old and new:
     fresh = {n.get("id"): n for n in walk(new)}
@@ -77,6 +78,20 @@ if old and new:
             f["children"].insert(at, c)
             ids.insert(at, c.get("id"))
             fresh[c.get("id")] = c
+
+# Preserve the optional Git Graph integration as a pair: its tabs mod
+# supplies the button and the panel stack provides the button's target.
+old_tabs = find(previous, "tabs")
+old_panel = find(previous, "panel-body")
+tabs = find(main, "tabs")
+panel = find(main, "panel-body")
+if old_tabs and old_tabs.get("content", {}).get("mod") == "tabs-graph" and old_panel:
+    graph = next((child for child in old_panel.get("children", []) if child.get("id") == "graph"), None)
+    if (graph and graph.get("content", {}).get("mod") == "git-graph"
+            and tabs and tabs.get("type") == "block" and panel and panel.get("type") == "stack"):
+        tabs["content"] = old_tabs["content"]
+        if not any(child.get("id") == "graph" for child in panel["children"]):
+            panel["children"].append(graph)
 out.write_text(json.dumps(main, indent=2))
 print("layout:", out)
 PY
