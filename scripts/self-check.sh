@@ -66,7 +66,7 @@ for f in tests/*.sh; do bash -n "$f"; done
 python3 -m py_compile tests/*.py
 tomllib_ok=$(python3 -c "import tomllib; tomllib.load(open('.codex/config.toml','rb')); print(1)")
 [[ $tomllib_ok == 1 ]] || fail ".codex/config.toml invalid"
-grep -q 'GSD_VERSION=${GSD_VERSION:-1.19.0}' .orchestration/versions.env || fail "GSD pin drift"
+grep -q 'GSD_VERSION=${GSD_VERSION:-1.24.0}' .orchestration/versions.env || fail "GSD pin drift"
 grep -q 'HC_MIN_VERSION=${HC_MIN_VERSION:-0.1.16}' .orchestration/versions.env || fail "herdr-core baseline drift"
 grep -q 'enabled = false' .codex/config.toml || fail "Codex worker fan-out guard missing"
 grep -q 'max_concurrent_threads_per_session = 1' .codex/config.toml || fail "Codex worker concurrency guard missing"

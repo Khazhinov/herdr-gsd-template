@@ -5,7 +5,7 @@
 Проверено: 2026-11-02.
 
 - Шаблон: https://github.com/Khazhinov/herdr-gsd-template
-- Open GSD / GSD Core: https://github.com/open-gsd/gsd-core (npm `@opengsd/gsd-core`, latest `1.19.0`)
+- Open GSD / GSD Core: https://github.com/open-gsd/gsd-core (npm `@opengsd/gsd-core`, latest `1.24.0`)
 - herdr-core: https://github.com/herdrdev/herdr-core (`hc --skill`, `hc schema`)
 - Herdr App: https://github.com/herdrdev/herdr-app, https://herdr.dev/ (`herdr-app --skill`, `~/.config/herdr-app/AGENTS.md`, `herdr.d.ts`)
 - Claude Code: https://github.com/anthropics/claude-code

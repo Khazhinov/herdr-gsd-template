@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.14 - 2026-12-01
+
+- Notify an idle owner when a worker finishes a turn without a valid report. Group parallel worker notifications and archive a stale report before retrying.
+- Start the project status hub from owner SessionStart, preserve existing hooks, and wait for interactive workers before sending contracts.
+- Preserve Git Graph when reinstalling Mission Control and add a Files panel with file and folder actions. Protect existing files during creation and moves.
+- Pin GSD Core 1.24.0 and update the hosted CI actions to v7. Validate the Claude installer and all 26 overlay keys on Node.js 24.
+
 ## 0.2.13 - 2026-11-09
 
 - `doctor.sh` checks the agent environment (Codex daemon, writable cache) first, before the slow

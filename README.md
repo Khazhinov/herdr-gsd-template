@@ -30,11 +30,11 @@ The template is not part of these projects and is not affiliated with their deve
 
 ## Verified baseline
 
-Verified on **2026-11-02** (Windows 11 + Herdr App 0.1.11 -> WSL2 Ubuntu 24.04):
+The runtime baseline was verified on **2026-11-02** (Windows 11, Herdr App 0.1.11 and WSL2 Ubuntu 24.04). GSD Core 1.24.0 was verified separately on **2026-12-01**.
 
 | Component | Baseline |
 |---|---:|
-| GSD Core | `1.19.0` (pinned in bootstrap) |
+| GSD Core | `1.24.0` (pinned in bootstrap) |
 | herdr-core `hc` | `>= 0.1.16` |
 | Claude Code | `>= 2.1.316` |
 | Codex CLI | `>= 0.165.0` |
@@ -192,6 +192,8 @@ python3 scripts/orch.py hub start        # state publisher in its own hc termina
 
 The installer regenerates the layout from the app's `main` and keeps sidebar blocks that other
 installers changed or added (for example herdr-agent-kit's space groups and agent limits).
+It also preserves an existing Git Graph tab and panel. The Files panel supports copy path,
+create, rename, confirmed deletion and drag-and-drop. On Windows it can reveal an entry in Explorer.
 
 The panel appears only in an App space whose terminals run inside a project with a running hub;
 in other spaces it collapses. Updates are reactive: the hub changes its terminal labels on every

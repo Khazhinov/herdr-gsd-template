@@ -25,6 +25,6 @@ English | [Русский](MIGRATION.ru.md)
 4. Move project Codex parameters (model, reasoning effort, sandbox mode) to
    `.orchestration/agents.local.toml` (local) or to the project's `agents.toml` (a deliberate team decision).
 5. Delete the v0.1 files from the installer's list.
-6. `npx --yes @opengsd/gsd-core@1.19.0 --claude --local`, then `./scripts/reconcile-runtime-config.py`
+6. `npx --yes @opengsd/gsd-core@1.24.0 --claude --local`, then `./scripts/reconcile-runtime-config.py`
    and `./scripts/apply-gsd-policy.py`.
 7. Check: `./scripts/doctor.sh`, `orch.py route execute`, a trial read-only `review` task.

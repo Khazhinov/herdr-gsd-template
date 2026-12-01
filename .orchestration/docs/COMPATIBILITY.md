@@ -4,7 +4,7 @@ English | [Русский](COMPATIBILITY.ru.md)
 
 | Component | Version tested | Template requirement | Note |
 |---|---|---|---|
-| GSD Core | 1.19.0 | pin `1.19.0` | installer `--claude --local`; overlay keys are checked by a test |
+| GSD Core | 1.24.0 | pin `1.24.0` | installer `--claude --local`; overlay keys are checked by a test |
 | herdr-core | 0.1.16 | `>= 0.1.16` | `hc run/wait/get/ls/label/kill/rm/connect`, documents, events |
 | Herdr App | 0.1.11 (Windows) | optional | Mission Control mod and layout; core in WSL as an SSH machine |
 | Claude Code | 2.1.316 | `>= 2.1.316` | statusline `rate_limits`, folder trust inheritance |

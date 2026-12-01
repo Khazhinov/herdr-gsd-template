@@ -25,6 +25,6 @@
 4. Перенести проектные параметры Codex (модель, уровень рассуждения, режим песочницы) в
    `.orchestration/agents.local.toml` (локально) или в `agents.toml` проекта (осознанное решение команды).
 5. Удалить файлы v0.1 из списка установщика.
-6. `npx --yes @opengsd/gsd-core@1.19.0 --claude --local`, затем `./scripts/reconcile-runtime-config.py`
+6. `npx --yes @opengsd/gsd-core@1.24.0 --claude --local`, затем `./scripts/reconcile-runtime-config.py`
    и `./scripts/apply-gsd-policy.py`.
 7. Проверка: `./scripts/doctor.sh`, `orch.py route execute`, пробная задача `review` только на чтение.

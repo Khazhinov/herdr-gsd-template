@@ -4,7 +4,7 @@
 
 | Компонент | Версия в проверке | Требование шаблона | Примечание |
 |---|---|---|---|
-| GSD Core | 1.19.0 | pin `1.19.0` | установщик `--claude --local`; ключи overlay проверяются тестом |
+| GSD Core | 1.24.0 | pin `1.24.0` | установщик `--claude --local`; ключи overlay проверяются тестом |
 | herdr-core | 0.1.16 | `>= 0.1.16` | `hc run/wait/get/ls/label/kill/rm/connect`, документы, события |
 | Herdr App | 0.1.11 (Windows) | необязателен | мод Mission Control и раскладка; ядро в WSL как SSH-машина |
 | Claude Code | 2.1.316 | `>= 2.1.316` | statusline `rate_limits`, наследование доверия папки |
