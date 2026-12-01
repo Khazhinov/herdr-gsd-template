@@ -1,0 +1,5 @@
+Derived from the file browser shipped by Herdr App (Apache License 2.0).
+https://github.com/herdrdev/herdr-app/blob/v0.1.18/defaults/mods/files/main.js
+
+This version adds file operations, context menus and drag-and-drop.
+The SVG icons come from Lucide and carry the accompanying Lucide license.

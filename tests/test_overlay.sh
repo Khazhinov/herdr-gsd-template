@@ -32,6 +32,8 @@ test -f "$target/.orchestration/routing.toml"
 test -f "$target/scripts/orch.py"
 test -f "$target/scripts/orchlib/route.py"
 test -f "$target/herdr-app/gsd-mission-control/main.js"
+test -f "$target/herdr-app/files-custom/main.js"
+test -f "$target/herdr-app/files-custom/mod.json"
 grep -qxF '.orchestration/worktrees/' "$target/.gitignore"
 grep -qxF '.orchestration/runtime/' "$target/.gitignore"
 # second install must not duplicate ignore lines
@@ -89,7 +91,7 @@ def install():
 
 tabs, panels = install()
 assert tabs == block("tabs", "tabs")
-assert panels == [block("files", "files")]
+assert panels == [block("files", "files-custom")]
 
 previous = json.loads(mission.read_text())
 tabs, body = previous["children"]
@@ -100,7 +102,46 @@ mission.write_text(json.dumps(previous))
 for _ in range(2):
     tabs, panels = install()
     assert tabs == block("tabs", "tabs-graph")
-    assert panels == [block("files", "files"), graph]
+    assert panels == [block("files", "files-custom"), graph]
+PY
+
+# herdr-app-install.sh must install files-custom and wire it into gsd-mission-control.json
+herdr_home="$TMP/herdr-home"
+mkdir -p "$herdr_home/layouts"
+cat >"$herdr_home/layouts/main.json" <<'JSON'
+{
+  "id": "root",
+  "type": "row",
+  "children": [
+    { "id": "sidebar", "type": "column", "children": [] },
+    {
+      "id": "work-body",
+      "type": "row",
+      "children": [
+        { "id": "files", "type": "block", "content": { "mod": "files" } }
+      ]
+    }
+  ]
+}
+JSON
+HERDR_APP_HOME="$herdr_home" HERDR_APP_BIN="/nonexistent/herdr-app" \
+  "$SOURCE/scripts/herdr-app-install.sh" >/dev/null 2>&1
+test -f "$herdr_home/mods/files-custom/main.js"
+test -f "$herdr_home/mods/files-custom/mod.json"
+test -f "$herdr_home/mods/files-custom/file-plus.svg"
+test -f "$herdr_home/mods/files-custom/NOTICE.txt"
+python3 - "$herdr_home/layouts/gsd-mission-control.json" <<'PY'
+import json, sys
+layout = json.load(open(sys.argv[1]))
+def find(n, i):
+    if n.get("id") == i:
+        return n
+    for c in n.get("children", []):
+        r = find(c, i)
+        if r:
+            return r
+files = find(layout, "files")
+assert files and files["content"]["mod"] == "files-custom", files
 PY
 
 echo "overlay test: PASS"

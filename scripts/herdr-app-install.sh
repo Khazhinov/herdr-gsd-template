@@ -2,7 +2,9 @@
 # Install the GSD Mission Control mod into Herdr App and check it.
 # Herdr App may run on this machine or on Windows while the project lives in WSL.
 set -euo pipefail
-SRC=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/herdr-app/gsd-mission-control
+ROOT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+SRC=$ROOT_DIR/herdr-app/gsd-mission-control
+FILES_SRC=$ROOT_DIR/herdr-app/files-custom
 APP=${HERDR_APP_BIN:-}
 HOME_DIR=${HERDR_APP_HOME:-}
 
@@ -23,6 +25,11 @@ DEST="$HOME_DIR/mods/gsd-mission-control"
 mkdir -p "$DEST"
 cp "$SRC/main.js" "$SRC/mod.json" "$DEST/"
 echo "installed: $DEST"
+
+FILES_DEST="$HOME_DIR/mods/files-custom"
+mkdir -p "$FILES_DEST"
+cp "$FILES_SRC/main.js" "$FILES_SRC/mod.json" "$FILES_SRC"/*.svg "$FILES_SRC"/*.txt "$FILES_DEST/"
+echo "installed: $FILES_DEST"
 
 # Layout "GSD Mission Control": the app's current main layout plus a right
 # column with the mod. Generated from the installed main.json so it follows
@@ -48,6 +55,9 @@ body["children"] = [c for c in body["children"] if c.get("id") != "mission-contr
     "content": {"mod": "gsd-mission-control"}}]
 main.pop("preview", None)
 main["name"] = "GSD Mission Control"
+files_block = find(main, "files")
+if files_block and files_block.get("type") == "block" and files_block.get("content", {}).get("mod") == "files":
+    files_block["content"]["mod"] = "files-custom"
 # Other installers (herdr-agent-kit's space-groups, agent-limits) edit this
 # layout's sidebar too. Keep their edits: a block whose mod they replaced keeps
 # it, a block they added stays after the same sibling.
@@ -97,11 +107,13 @@ print("layout:", out)
 PY
 
 if [[ -x "$APP" ]] || command -v "$APP" >/dev/null 2>&1; then
-  target=$DEST
-  [[ "$APP" == *.exe ]] && target=$(wslpath -w "$DEST")
-  "$APP" check "$target"
+  for mod_dir in "$DEST" "$FILES_DEST"; do
+    target=$mod_dir
+    [[ "$APP" == *.exe ]] && target=$(wslpath -w "$mod_dir")
+    "$APP" check "$target"
+  done
   echo "layout: herdr-app do layout.switch --name gsd-mission-control"
   echo "window: herdr-app do mod.open --name gsd-mission-control"
 else
-  echo "herdr-app binary not found; run 'herdr-app check $DEST' yourself" >&2
+  echo "herdr-app binary not found; run 'herdr-app check $DEST' and 'herdr-app check $FILES_DEST' yourself" >&2
 fi
