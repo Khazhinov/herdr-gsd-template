@@ -20,7 +20,6 @@ function linuxPath(link, cwd) {
     } catch { return null; }
   }
   if (link.path) return link.path;
-  if (link.line) path = path.replace(/(?::\d+(?::\d+|-\d+)?|#L\d+(?:-L?\d+)?)$/, "");
   if (path.startsWith("/") || path.startsWith("~/")) return path;
   return path && cwd?.startsWith("/") ? cwd + "/" + path : null;
 }
@@ -30,15 +29,24 @@ export async function handleLink({ link, source }) {
   const path = linuxPath(link, source.cwd);
   if (!path || !/^(?:~)?\/(?!\/)/.test(path) || /[\x00-\x1f\\"]/.test(path)) return "pass";
 
-  // Only the fixed program is shell code. The clicked text is a single argument.
+  // Herdr may omit coordinates. Try the literal name before a diagnostic suffix.
+  const base = path.replace(/(?::[1-9]\d*(?::[1-9]\d*|-[1-9]\d*)?|#L[1-9]\d*(?:-L?[1-9]\d*)?)$/, "");
+  const candidates = [path];
+  if (base !== path && base && !base.endsWith("/")) candidates.push(base);
+
+  // Pass terminal text only as positional arguments to a fixed shell program.
   const result = await exec("sh", ["-c", `
-    case "$1" in "~/"*) set -- "$HOME/\${1#??}" ;; esac
-    if [ -d "$1" ]; then echo dir
-    elif [ -f "$1" ]; then echo file
-    else exit 2
-    fi
-    wslpath -w "$1"
-  `, "reveal", path], { on: machine });
+    for item do
+      case "$item" in "~/"*) item="$HOME/\${item#??}" ;; esac
+      if [ -d "$item" ]; then echo dir
+      elif [ -f "$item" ]; then echo file
+      elif [ -e "$item" ] || [ -L "$item" ]; then exit 2
+      else continue
+      fi
+      exec wslpath -w "$item"
+    done
+    exit 2
+  `, "reveal", ...candidates], { on: machine });
   if (result.code !== 0) throw new Error("Cannot resolve WSL path: " + path);
   const [kind, target] = result.stdout.split(/\r?\n/);
   const local = ["wsl.localhost", "wsl$"].some(host => {

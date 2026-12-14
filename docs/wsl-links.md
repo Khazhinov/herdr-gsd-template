@@ -47,14 +47,22 @@ Installing the mod alone leaves ordinary named Markdown links subject to the age
 
 Replace DISTRO below with the exact local distro from the installer output. Insert the rule once, in the user's preferred language.
 
-> In local Herdr chat on this WSL machine (HC_TERMINAL_ID is set), provide a named Markdown link for every local file or directory offered to open. Use `[label](https://wsl.localhost/DISTRO/absolute/path)` with the real absolute Linux path appended to the distro name. Encode each path segment as UTF-8 percent escapes, keeping slash separators. Encode spaces, #, ? and % as %20, %23, %3F and %25. Expand ~ first. Omit line and column suffixes and fragments from the URL. Show the full unencoded absolute path separately in inline code. Avoid file: URIs and plain Linux paths as Markdown destinations in Herdr. Keep normal links for web pages, other terminals and shared documents.
+~~~text
+In local Herdr chat on this WSL machine (HC_TERMINAL_ID is set), always show each local file or directory offered to open as a complete, unencoded absolute Linux path in inline code on its own line. Keep line numbers, columns and ranges in separate prose.
+
+When allowed, also include a named Markdown link using [label](https://wsl.localhost/DISTRO/absolute/path). Expand ~ first, percent-encode each UTF-8 path segment, preserve slashes and omit coordinates, query strings and fragments. If the active model or client forbids or cannot render the HTTPS form, use just the standalone path. Avoid substituting a Markdown link to a Linux path or file: URI. Apply this fallback after model switches and session resumes too. Keep ordinary links for web pages, shared documents and other terminals.
+~~~
+
+Apply this in both Codex and agy when installed. Codex can change formatting rules on model switches. agy can render file URIs and encoded line anchors. Check each client independently. A click consumed by a client's preview never reaches the mod. A standalone path remains copyable even when the terminal cannot detect it as a whole (for example, a path containing spaces).
+
+The handler first tests the literal filesystem path. If missing, it retries without a trailing `:81`, `:81:15`, `:81-95`, `#L81`, `#L81-95` or `#L81-L95`, even without line metadata. URL fragments are discarded before decoding. Encode a literal hash as `%23`. Explorer selects the file without jumping to a line.
 
 The HTTPS form is a local routing convention. No web server is required. Outside the configured terminal a browser may try to open the address. Never publish private paths.
 
 ## 4. Verify and roll back
 
-Start a new agent session in the connected terminal. Ask it for named links to an existing file and its directory, plus their copyable paths. Ctrl+click both labels. Explorer must select the file and open the directory respectively. Also check a name containing spaces, an ordinary web link and an unlabelled Linux path. A syntax check cannot prove click routing. If the agent opens a preview, inspect the actual Markdown destination and loaded global rules. If a browser opens, check the exact distro, source machine, active layout and handler order. Report which tests were performed.
+Start a fresh session for each configured agent in the connected terminal. Repeat after resume or a model switch. Ask for a reference to line 81 with HTTPS links explicitly disabled and verify that the path stands alone with coordinates in separate prose. Ask it for named links to an existing file and its directory, plus their copyable paths. Ctrl+click both labels. Explorer must select the file and open the directory respectively. Also check a name containing spaces, an ordinary web link and an unlabelled Linux path. A syntax check cannot prove click routing. If the agent opens a preview, inspect the actual Markdown destination and loaded global rules. If a browser opens, check the exact distro, source machine, active layout and handler order. Report which tests were performed.
 
 To undo, remove only the added handler entry from each affected personal layout and restore prior agent link rules. Switch back to the original layout if cloned. Move the installed mod outside the mods directory only after checking other layouts for references. Preserve subsequent edits.
 
-For maintainers, run `bash tests/wsl-links.sh` with Node.js and Python. It creates a disposable configuration and mocks the Herdr execution boundary.
+For maintainers, run `bash tests/wsl-links.sh` with Node.js and Python. It uses a temporary filesystem and runs the handler shell with a stub for wslpath and a simulated Explorer.
