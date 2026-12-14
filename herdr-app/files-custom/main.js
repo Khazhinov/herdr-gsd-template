@@ -2,10 +2,69 @@
 // A lazy file browser for the focused pane's folder, with bounded read-only previews, context menu, and directory creation.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState, InputState, Input } from "gpui-base";
-import { spaces, panes, focused, exec, readTextFile, watchFolder, theme, settings, window, props, shared, setShared, openOverlay, closeOverlay, notify } from "herdr";
+import { run, spaces, panes, focused, exec, readTextFile, watchFolder, theme, settings, window, props, shared, setShared, openOverlay, closeOverlay, notify } from "herdr";
 
 const MOD_NAME = "files-custom";
 const REFRESH_KEY = `${MOD_NAME}.refresh`;
+const PENDING_GROUP = `${MOD_NAME}.pendingGroup`;
+
+function folderKey(path, on) {
+  if (!on && window()?.platform === "windows") {
+    return path.replaceAll("/", "\\").replace(/\\+$/, "").toLowerCase();
+  }
+  return path.replace(/\/+$/, "");
+}
+
+function matchesFolder(space, folder, on) {
+  return (space.machine ?? null) === on && space.folder &&
+    folderKey(space.folder, on) === folderKey(folder, on);
+}
+
+function openFolder(action, p) {
+  const on = p.on ?? null;
+  const folder = joinTargetPath(p.root, p.path, on);
+  const list = spaces();
+  if (action === "terminal") {
+    if (!list.some(s => s.id === p.space && (s.machine ?? null) === on)) {
+      notify({ title: "Открыть в терминале", body: "Исходный Space недоступен на этой машине.", level: "error" });
+      return;
+    }
+    run("tab.new", { space: p.space, folder, focus: true });
+    return;
+  }
+
+  const existing = list.find(s => matchesFolder(s, folder, on));
+  if (existing) {
+    run("space.select", { id: existing.id });
+    return;
+  }
+
+  const group = shared("space-groups")?.groups?.find(g =>
+    (g.machine ?? null) === on && g.spaces?.includes(p.space));
+  run("space.new", { name: p.path.split("/").pop(), folder, machine: on ?? "", focus: true });
+  // run returns no ID. The Files panel survives the popup and sees the new space on render.
+  if (group) setShared(PENDING_GROUP, { group: group.id, folder, on, until: Date.now() + 15000 });
+}
+
+function finishGrouping() {
+  const pending = shared(PENDING_GROUP);
+  if (!pending) return;
+  if (Date.now() >= pending.until) {
+    setShared(PENDING_GROUP, null);
+    return;
+  }
+  const target = spaces().find(s => s.active && matchesFolder(s, pending.folder, pending.on));
+  if (!target) return;
+  setShared(PENDING_GROUP, null);
+  const state = shared("space-groups");
+  const groups = state?.groups ?? [];
+  if (groups.some(g => g.spaces?.includes(target.id))) return;
+  const group = groups.find(g => g.id === pending.group && (g.machine ?? null) === pending.on);
+  if (group) {
+    setShared("space-groups", { ...state, groups: groups.map(g =>
+      g === group ? { ...g, spaces: [...g.spaces, target.id] } : g) });
+  }
+}
 
 function joinTargetPath(root, relPath, on) {
   if (!on && window()?.platform === "windows") {
@@ -366,20 +425,23 @@ export default class Files extends View {
 
   openMenu(path, dir) {
     if (!this.root) return;
-    const count = dir ? 6 : 4;
+    const count = this.menuItems(dir).length;
     openOverlay({
       mod: MOD_NAME,
       kind: "popup",
       at: "pointer",
       width: 232,
       height: count * 30 + (count - 1) * 2 + 10,
-      props: { role: "menu", root: this.root, path, on: this.on, dir },
+      props: { role: "menu", root: this.root, path, on: this.on, dir, space: this.context.space },
     });
   }
 
-  menuItems() {
-    const dir = Boolean(props()?.dir);
+  menuItems(dir = Boolean(props()?.dir)) {
     return [
+      ...(dir ? [
+        { id: "terminal", icon: "terminal", label: "Открыть в терминале" },
+        { id: "space", icon: "space", label: "Открыть в новом Space" },
+      ] : []),
       { id: "reveal", icon: "folder", label: this.busy ? "Открытие…" : "Показать в Проводнике" },
       { id: "copy", icon: "copy", label: "Копировать путь" },
       ...(dir
@@ -397,6 +459,12 @@ export default class Files extends View {
     const item = this.menuItems()[index];
     if (!item || this.busy) return;
     const p = props() ?? {};
+    if (item.id === "terminal" || item.id === "space") {
+      this.busy = true;
+      if (p.overlay) closeOverlay(p.overlay);
+      openFolder(item.id, p);
+      return;
+    }
     if (item.id === "reveal") {
       this.busy = true;
       cx.notify();
@@ -549,6 +617,8 @@ export default class Files extends View {
         list.map((item, i) =>
           h_flex()
             .id(`files-menu-${item.id}`)
+            .when(Boolean(props()?.dir) && ["reveal", "mkfile", "rename"].includes(item.id),
+              el => el.border_t(1).border_color(t.border))
             .h(30)
             .px(8)
             .gap(8)
@@ -791,11 +861,11 @@ export default class Files extends View {
   }
 
   refresh(cx) {
-    const { cwd, on } = location(), next = key();
+    const { cwd, on, space } = location(), next = key();
     if (next !== this.context?.key) {
       if (this.context) this.saved.set(this.context.key, { folders: this.folders, file: this.file });
       const saved = this.saved.get(next);
-      this.context = { key: next, cwd, on }; this.root = cwd; this.on = on; this.entries = new Map(); this.folders = new Set(saved?.folders);
+      this.context = { key: next, cwd, on, space }; this.root = cwd; this.on = on; this.entries = new Map(); this.folders = new Set(saved?.folders);
       this.pending = new Set(); this.marks = {}; this.show(null); this.watched = null; this.error = null; this.limited = false;
       this.loading = false;
       if (saved?.file) this.show(saved.file, cx);
@@ -979,6 +1049,7 @@ export default class Files extends View {
     if (role === "create") return this.renderCreate(cx);
     if (role === "rename") return this.renderRename(cx);
     if (role === "delete") return this.renderDelete(cx);
+    finishGrouping();
     if (key() !== this.context?.key) this.refresh(cx);
     const sig = shared(REFRESH_KEY);
     if (sig && sig.ts && sig.ts !== this.lastRefreshTs) {
