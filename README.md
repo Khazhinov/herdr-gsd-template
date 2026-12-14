@@ -1,5 +1,7 @@
 # Herdr + GSD template
 
+[Open WSL files and folders in Windows Explorer](docs/wsl-links.md) with Ctrl+click. The standalone agent guide includes the required link rules.
+
 English | [Русский](README.ru.md)
 
 A public template for orchestrating development with **GSD + herdr-core + several coding agents**.

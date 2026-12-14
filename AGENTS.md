@@ -1,5 +1,7 @@
 # Worker instructions (any coding agent)
 
+For WSL Explorer links, follow [docs/wsl-links.md](docs/wsl-links.md), including the required global agent link rules and a fresh-session click test. Skip project setup and unrelated installers.
+
 ## Publication safety (mandatory, read first)
 
 This template is public, and a project made from it may be public too. Every agent working here, including one that only installs or configures something, keeps
