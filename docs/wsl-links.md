@@ -45,7 +45,7 @@ Inspect the active personal layout under `layouts`. Ensure its root `link_handle
 
 Installing the mod alone leaves ordinary named Markdown links subject to the agent's own preview. Update the global instructions of each requested agent in WSL. For Codex use `$CODEX_HOME/AGENTS.md` (default `~/.codex/AGENTS.md`). For Antigravity CLI (agy) check `~/.gemini/GEMINI.md`. Verify the active instruction location if customized. Back up each file and reconcile conflicting file-link rules in place. Preserve unrelated guidance. Keep these user-specific changes outside this repository.
 
-Replace DISTRO below with the exact local distro from the installer output. Insert the rule once, in the user's preferred language.
+**Codex.** Replace DISTRO below with the exact local distro from the installer output. Insert the rule once, in the user's preferred language.
 
 ~~~text
 In local Herdr chat on this WSL machine (HC_TERMINAL_ID is set), always show each local file or directory offered to open as a complete, unencoded absolute Linux path in inline code on its own line. Keep line numbers, columns and ranges in separate prose.
@@ -53,7 +53,13 @@ In local Herdr chat on this WSL machine (HC_TERMINAL_ID is set), always show eac
 When allowed, also include a named Markdown link using [label](https://wsl.localhost/DISTRO/absolute/path). Expand ~ first, percent-encode each UTF-8 path segment, preserve slashes and omit coordinates, query strings and fragments. If the active model or client forbids or cannot render the HTTPS form, use just the standalone path. Avoid substituting a Markdown link to a Linux path or file: URI. Apply this fallback after model switches and session resumes too. Keep ordinary links for web pages, shared documents and other terminals.
 ~~~
 
-Apply this in both Codex and agy when installed. Codex can change formatting rules on model switches. agy can render file URIs and encoded line anchors. Check each client independently. A click consumed by a client's preview never reaches the mod. A standalone path remains copyable even when the terminal cannot detect it as a whole (for example, a path containing spaces).
+**Antigravity CLI (agy).** Use this rule instead in its global instructions. In agy 1.5.30 a named HTTPS link can display the label followed by the entire URL, even with OSC 8 enabled. A file URI renders as one clickable path, which can be relative to the workspace. The client chooses the displayed path.
+
+~~~text
+In local agy replies inside Herdr (HC_TERMINAL_ID set), use one compact Markdown link per local file or folder, e.g. [name](file:///absolute/path/name). Expand ~ and percent-encode each UTF-8 segment of the absolute Linux path. Preserve slashes. Keep line numbers separate and links outside code spans. Do not repeat the path or URL unless requested. If file URIs are unavailable, use just the absolute path in inline code on its own line. Preserve normal web links, shared documents and other terminals.
+~~~
+
+Check each client independently. Codex can change formatting rules on model switches. A click consumed by a client's preview never reaches the mod. A standalone path remains copyable even when the terminal cannot detect it as a whole (for example, a path containing spaces).
 
 The handler first tests the literal filesystem path. If missing, it retries without a trailing `:81`, `:81:15`, `:81-95`, `#L81`, `#L81-95` or `#L81-L95`, even without line metadata. URL fragments are discarded before decoding. Encode a literal hash as `%23`. Explorer selects the file without jumping to a line.
 
@@ -61,7 +67,7 @@ The HTTPS form is a local routing convention. No web server is required. Outside
 
 ## 4. Verify and roll back
 
-Start a fresh session for each configured agent in the connected terminal. Repeat after resume or a model switch. Ask for a reference to line 81 with HTTPS links explicitly disabled and verify that the path stands alone with coordinates in separate prose. Ask it for named links to an existing file and its directory, plus their copyable paths. Ctrl+click both labels. Explorer must select the file and open the directory respectively. Also check a name containing spaces, an ordinary web link and an unlabelled Linux path. A syntax check cannot prove click routing. If the agent opens a preview, inspect the actual Markdown destination and loaded global rules. If a browser opens, check the exact distro, source machine, active layout and handler order. Report which tests were performed.
+Start a fresh session for each configured agent in the connected terminal. Repeat after resume or a model switch. In Codex ask for a reference to line 81 with HTTPS links explicitly disabled and verify that the path stands alone with coordinates in separate prose. In agy verify that a workspace file appears as one clickable path without a trailing URL. Ask both agents for links to a file and its directory. Ctrl+click both labels. Explorer must select the file and open the directory respectively. Also check a name containing spaces, an ordinary web link and an unlabelled Linux path. A syntax check cannot prove click routing. If the agent opens a preview, inspect the actual Markdown destination and loaded global rules. If a browser opens, check the exact distro, source machine, active layout and handler order. Report which tests were performed.
 
 To undo, remove only the added handler entry from each affected personal layout and restore prior agent link rules. Switch back to the original layout if cloned. Move the installed mod outside the mods directory only after checking other layouts for references. Preserve subsequent edits.
 
