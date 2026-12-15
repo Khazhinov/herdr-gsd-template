@@ -1,6 +1,6 @@
 # Herdr + GSD template
 
-[Open WSL files and folders in Windows Explorer](docs/wsl-links.md) with Ctrl+click. The standalone agent guide includes the required link rules.
+[Open WSL files and folders in Windows Explorer](docs/wsl-links.md) with Ctrl+click. The standalone agent guide includes optional link formats.
 
 English | [Русский](README.ru.md)
 

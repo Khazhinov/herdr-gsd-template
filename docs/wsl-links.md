@@ -1,6 +1,8 @@
-# Ctrl+click → Windows Explorer from Herdr on WSL
+# Open WSL paths in Windows Explorer with Ctrl+click
 
-Give an agent a link to this revision and the request “Install WSL Explorer links, including my agent rules”. For a PR, check out its head or the exact commit, since the default branch may predate this feature. Read the installer and handler before running them. This is a standalone UI mod. Skip bootstrap, GSD, project overlays, Mission Control and other mods.
+English | [Русский](wsl-links.ru.md)
+
+Give an agent a link to this revision and the request “Install WSL Explorer links”. For a PR, check out its head or the exact commit, since the default branch may predate this feature. Read the installer and handler before running them. This is a standalone UI mod. Skip bootstrap, GSD, project overlays, Mission Control and other mods.
 
 ## 1. Identify the environment
 
@@ -41,9 +43,9 @@ Stop on errors. Identical installs are safe to repeat. If the mod differs, compa
 
 Inspect the active personal layout under `layouts`. Ensure its root `link_handlers` array contains `wsl-link-handler` once, before handlers that would consume these URLs or paths. If missing, insert the name, preserving all other entries and fields. With no prior handlers the field is `"link_handlers": ["wsl-link-handler"]`. Check status again. Never edit shipped layouts or runtime state.
 
-## 3. Required — update agent link rules
+## 3. Optional agent link formats
 
-Installing the mod alone leaves ordinary named Markdown links subject to the agent's own preview. Update the global instructions of each requested agent in WSL. For Codex use `$CODEX_HOME/AGENTS.md` (default `~/.codex/AGENTS.md`). For Antigravity CLI (agy) check `~/.gemini/GEMINI.md`. Verify the active instruction location if customized. Back up each file and reconcile conflicting file-link rules in place. Preserve unrelated guidance. Keep these user-specific changes outside this repository.
+The handler works without changing agent instructions. Keep existing output conventions, including copyable Windows paths. Use the examples below only when the user explicitly requests different formatting and the active rules permit it. Back up any instructions before editing. Keep changes local. For Codex check `$CODEX_HOME/AGENTS.md` (default `~/.codex/AGENTS.md`). For Antigravity CLI check `~/.gemini/GEMINI.md`. Other clients can use the same formats if they pass the click to Herdr.
 
 **Codex.** Replace DISTRO below with the exact local distro from the installer output. Insert the rule once, in the user's preferred language.
 
@@ -67,8 +69,8 @@ The HTTPS form is a local routing convention. No web server is required. Outside
 
 ## 4. Verify and roll back
 
-Start a fresh session for each configured agent in the connected terminal. Repeat after resume or a model switch. In Codex ask for a reference to line 81 with HTTPS links explicitly disabled and verify that the path stands alone with coordinates in separate prose. In agy verify that a workspace file appears as one clickable path without a trailing URL. Ask both agents for links to a file and its directory. Ctrl+click both labels. Explorer must select the file and open the directory respectively. Also check a name containing spaces, an ordinary web link and an unlabelled Linux path. A syntax check cannot prove click routing. If the agent opens a preview, inspect the actual Markdown destination and loaded global rules. If a browser opens, check the exact distro, source machine, active layout and handler order. Report which tests were performed.
+Start a fresh session for each configured agent in the connected terminal. Repeat after resume or a model switch. When testing the optional formats, in Codex ask for a reference to line 81 with HTTPS links explicitly disabled and verify that the path stands alone with coordinates in separate prose. In agy verify that a workspace file appears as one clickable path without a trailing URL. Ask both agents for links to a file and its directory. Ctrl+click both labels. Explorer must select the file and open the directory respectively. Also check a name containing spaces, an ordinary web link and an unlabelled Linux path. A syntax check cannot prove click routing. If the agent opens a preview, inspect the actual Markdown destination and loaded global rules. If a browser opens, check the exact distro, source machine, active layout and handler order. Report which tests were performed.
 
-To undo, remove only the added handler entry from each affected personal layout and restore prior agent link rules. Switch back to the original layout if cloned. Move the installed mod outside the mods directory only after checking other layouts for references. Preserve subsequent edits.
+To undo, remove only the added handler entry from each affected personal layout and restore any agent link rules you changed. Switch back to the original layout if cloned. Move the installed mod outside the mods directory only after checking other layouts for references. Preserve subsequent edits.
 
 For maintainers, run `bash tests/wsl-links.sh` with Node.js and Python. It uses a temporary filesystem and runs the handler shell with a stub for wslpath and a simulated Explorer.
