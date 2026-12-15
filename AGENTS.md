@@ -1,5 +1,7 @@
 # Worker instructions (any coding agent)
 
+For WSL Explorer links, follow [docs/wsl-links.md](docs/wsl-links.md), and test clicks in a fresh session. Preserve existing path conventions. Only edit agent rules on explicit request. Skip project setup and unrelated installers.
+
 ## Publication safety (mandatory, read first)
 
 This template is public, and a project made from it may be public too. Every agent working here, including one that only installs or configures something, keeps
