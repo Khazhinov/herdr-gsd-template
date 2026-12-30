@@ -124,4 +124,7 @@ the owner session.
   default; add `--write` only when the user explicitly allowed that change.
 - Service repository: the `call` line in `.agent-tools/<module>.md`; long tasks with `--async`, then
   one blocking `wait` (inside herdr a watcher child terminal notes you when it ends).
+- With automatic Kit cleanup, add `--keep-open` only for intermediate turns on the same module
+  and profile. Omit it for the final call. If no follow-up is needed, check `orch tool-status <module>`
+  then `orch tool-stop <module>` for your own idle worker. Use the same `--profile` on both.
 - The hub refreshes `.agent-tools/` of linked projects itself (`sync`); do not edit it.

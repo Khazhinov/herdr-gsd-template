@@ -104,7 +104,7 @@ Human ── Herdr App (Windows/macOS/Linux) ── Mission Control (мод + р
                     ├── w-<id>  Codex   execute  (worktree orch/<id>)
                     ├── w-<id>  Codex   review   (корень, только чтение)
                     ├── orch-<project>  hub: публикует состояние для дашборда
-                    └── tool-<module>   постоянные tool-агенты (herdr-agent-kit)
+                    └── tool-<module>   tool-агенты (herdr-agent-kit)
 ```
 
 | Слой | Отвечает за |
@@ -286,9 +286,11 @@ CI (`.github/workflows/template-self-check.yml`) выполняет офлайн
 ## Сопутствующий репозиторий
 
 [herdr-agent-kit](https://github.com/Khazhinov/herdr-agent-kit) (прежнее название herdr-tool-agents) - реестр MCP-папок
-и служебных репозиториев машины с постоянными видимыми агентами-исполнителями, переиспользуемый из
+и служебных репозиториев машины с видимыми агентами-исполнителями, переиспользуемый из
 любого проекта: `orch.py tools`, `orch.py tools-link`, `orch.py tool-ask`; функции служебных репозиториев -
 через `tool_ask.py call`.
+Если Kit поддерживает автоматическое закрытие, используйте `orch.py tool-ask --keep-open` только
+для промежуточных запросов. Последний вызов закроет исполнителя.
 
 ## License
 

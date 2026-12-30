@@ -105,7 +105,7 @@ Human ── Herdr App (Windows/macOS/Linux) ── Mission Control (mod + layou
                     ├── w-<id>  Codex   execute  (worktree orch/<id>)
                     ├── w-<id>  Codex   review   (root, read-only)
                     ├── orch-<project>  hub: publishes state for the dashboard
-                    └── tool-<module>   persistent tool agents (herdr-agent-kit)
+                    └── tool-<module>   tool agents (herdr-agent-kit)
 ```
 
 | Layer | Responsible for |
@@ -285,8 +285,10 @@ checking overlay keys against the GSD schema manifest.
 ## Companion repository
 
 [herdr-agent-kit](https://github.com/Khazhinov/herdr-agent-kit) (formerly herdr-tool-agents) - machine registry of MCP folders
-and service repositories with persistent, visible worker agents, reusable from any project:
+and service repositories with visible worker agents, reusable from any project:
 `orch.py tools`, `orch.py tools-link`, `orch.py tool-ask`; service functions through `tool_ask.py call`.
+With a Kit version supporting automatic cleanup, use `orch.py tool-ask --keep-open` for intermediate
+requests only. The final call closes the worker.
 
 ## License
 
