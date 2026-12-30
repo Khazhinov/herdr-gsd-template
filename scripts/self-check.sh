@@ -83,14 +83,15 @@ python3 - <<'PY'
 import subprocess
 from pathlib import Path
 
-local_claude = Path('.claude/settings.local.json')
-local_ignored = subprocess.run(
-    ['git', 'check-ignore', '--quiet', '--', str(local_claude)]
-).returncode == 0
+# Skip only ignored, generated runtime files. Always scan tracked files.
+local_paths = [".agents", ".codex/hooks.json", ".claude/settings.json", ".claude/settings.local.json"]
+ignored = set(subprocess.check_output(
+    ["git", "ls-files", "-oi", "--exclude-standard", "-z", "--", *local_paths], text=True
+).split("\0"))
 
 bad = ['aut'+'o-kalym', 'zv'+'enir', 'on1'+'kel']
 for p in Path('.').rglob('*'):
-    if local_ignored and p == local_claude:
+    if str(p) in ignored:
         continue
     if p.is_file() and not {'.git', 'runtime', 'worktrees'} & set(p.parts):
         t = p.read_text(errors='ignore').lower()

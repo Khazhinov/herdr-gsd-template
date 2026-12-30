@@ -11,10 +11,13 @@ The repository holds no application code and no ready `.planning/`. It supports 
 1. start a new project;
 2. lay the orchestration layer over an existing Git repository.
 
-The owner (**Claude Code** by default) runs the GSD lifecycle and is the only writer of canonical `.planning/`.
+The owner (**Antigravity CLI** by default) runs the GSD lifecycle and is the only writer of canonical `.planning/`.
 All other work (review, plan execution, research, debugging) goes to **one-shot workers**,
 which the scheduler picks by capability, live subscription quotas, reserves and review independence.
-By default heavy execution goes to **Codex** while its quota stays above the reserve, then to Claude.
+**Codex** is first for planning tasks, execution, review, research and debugging.
+Routing still checks reserves, concurrency and review independence. Claude remains an optional fallback.
+Select a Gemini model in `agy`. The owner budget uses the lower of the five-hour and weekly balances.
+Claude/GPT limits and Flow credits are separate.
 
 > The repository grew out of the talk **"Building an (almost) continuous cycle with blackjack and GSD"**.
 > Talk context and announcement: [Thoughts and Bytes - conference post](https://t.me/thoughts_and_bytes/27) (in Russian).
@@ -25,7 +28,8 @@ By default heavy execution goes to **Codex** while its quota stays above the res
 - [Open GSD / GSD Core](https://github.com/open-gsd/gsd-core) - project lifecycle, planning artifacts, verification.
 - [herdr-core](https://github.com/herdrdev/herdr-core) (`hc`) - long-lived terminals for programs and agents, parent-child links, events, machines.
 - [Herdr App](https://github.com/herdrdev/herdr-app) - optional native UI; the Mission Control dashboard runs in it.
-- [Claude Code](https://github.com/anthropics/claude-code) - default owner and fallback executor.
+- Antigravity CLI (`agy`) - default owner.
+- [Claude Code](https://github.com/anthropics/claude-code) - optional owner and fallback executor.
 - [OpenAI Codex](https://github.com/openai/codex) - preferred executor and independent reviewer.
 
 The template is not part of these projects and is not affiliated with their developers.
@@ -38,7 +42,8 @@ The runtime baseline was verified on **2026-11-02** (Windows 11, Herdr App 0.1.1
 |---|---:|
 | GSD Core | `1.26.0` (pinned in bootstrap) |
 | herdr-core `hc` | `>= 0.1.16` |
-| Claude Code | `>= 2.1.316` |
+| Antigravity CLI | `>= 1.6.5` |
+| Claude Code (optional) | `>= 2.1.316` |
 | Codex CLI | `>= 0.165.0` |
 | Node.js / npm | `>= 24` / `>= 10` (GSD requirement) |
 | Python | `>= 3.11` (`tomllib`) |
@@ -57,11 +62,11 @@ command is obsolete, and only herdr-core `hc` is required. Moving from v0.1: [MI
 
 ### For a person
 
-1. Install Git, Python, Node.js, herdr-core (`hc`), Claude Code and, as the preferred executor, the Codex CLI
+1. Install Git, Python, Node.js, herdr-core (`hc`), Antigravity CLI (`agy`) and Codex CLI
    (versions: Verified baseline above). Herdr App is optional: with it every worker gets its own tab.
 2. Create the project (New project) or lay the template over a repository (Existing repository); both end
    with `./scripts/bootstrap.sh`.
-3. Open a terminal inside the project in Herdr App and start `claude` there; the first prompt is in New project.
+3. Open a terminal inside the project in Herdr App and start `agy` there; the first prompt is in New project.
    A terminal opened from the App carries the `herdr.space` label, so workers land in the same space.
 4. Workers appear as tabs `w-<id>` next to the owner (space rules: [OPERATIONS 3.2](.orchestration/docs/OPERATIONS.md)).
    Without the App: `hc ls`, `hc attach w-<id>`, `python3 scripts/orch.py watch`.
@@ -72,7 +77,7 @@ command is obsolete, and only herdr-core `hc` is required. Moving from v0.1: [MI
 
 ### For the owner agent
 
-1. Follow the start steps of `.claude/CLAUDE.md` (owner check, skills, `doctor`, `hub start`, `status`).
+1. Follow the start steps of `AGENTS.md` (owner check, skills, `doctor`, `hub start`, `status`).
 2. Check the environment: `$HC_TERMINAL_ID` is set and `hc get "$HC_TERMINAL_ID"` shows the `herdr.space` label;
    without the label workers go to the project's space.
 3. Start workers only with `orch.py dispatch`, never with a raw `hc run` and never with `herdr ...`. `dispatch`
@@ -96,11 +101,11 @@ Human ── Herdr App (Windows/macOS/Linux) ── Mission Control (mod + layou
                     ▼
                herdr-core (hc)
                     │
-   Owner (Claude) ──┤ scripts/orch.py: route / dispatch / wait / collect
+   Owner (agy) ─────┤ scripts/orch.py: route / dispatch / wait / collect
      GSD lifecycle  │      │
-     .planning/     │      ├─ quotas: Codex app-server RPC, Claude statusline, static, unknown
+     .planning/     │      ├─ quotas: Gemini CLI, Codex RPC, Claude statusline, static, unknown
                     │      ├─ policy: .orchestration/routing.toml (chains, reserves, independence)
-                    │      └─ registry: .orchestration/agents.toml (claude, codex, kimi, zcode, ...)
+                    │      └─ registry: .orchestration/agents.toml (antigravity, codex, claude, ...)
                     │
                     ├── w-<id>  Codex   execute  (worktree orch/<id>)
                     ├── w-<id>  Codex   review   (root, read-only)
@@ -140,10 +145,10 @@ git remote set-url origin <your-repository-url>
 ./scripts/bootstrap.sh
 ```
 
-Open the folder in Herdr App (or any terminal with `hc`) and start `claude`. First prompt:
+Open the folder in Herdr App (or any terminal with `hc`) and start `agy`. First prompt:
 
 ```text
-Initialize this repository according to .claude/CLAUDE.md: run doctor,
+Initialize this repository according to AGENTS.md: run doctor,
 start the orchestration hub, show quotas and routing, then wait for my GSD command.
 ```
 
@@ -179,6 +184,7 @@ Step-by-step protocol for the owner agent, including GSD checkpoints: [orch-work
 | Agent | Source | Confidence |
 |---|---|---|
 | Codex | `codex app-server` -> `account/rateLimits/read` (5h/7d windows, reset credits) | `official-rpc`; fallback: session logs |
+| Antigravity | `agy usage --json` (Gemini Models, 5h/7d) | `official-cli` |
 | Claude | statusline `rate_limits`, saved by `orch.py statusline-tap` and, when installed, herdr-agent-kit's global wrapper (any session) | `official-statusline`, stale after 30 min |
 | Others | `quota = "static"` with a budget in `agents.local.toml`, or `none` | `configured-static` / `unknown` |
 
@@ -208,7 +214,7 @@ change, the App redraws the mod, and worker statuses come straight from OSC 7501
 | Active | running workers: status, agent message, run time; Open, Peek, Stop |
 | Up next | nearest plans not yet started |
 | Plan | the whole milestone plan: ROADMAP phases, waves inside them, plans and tasks, as far as GSD knows them |
-| Limits | quotas per runtime (Claude, Codex) per window, with exact reset time in the system format; while herdr-agent-kit's `agent-limits` mod is on screen only the per-task quota cost stays here |
+| Limits | quotas per runtime (Gemini, Codex, Claude) per window, with exact reset time in the system format; while herdr-agent-kit's `agent-limits` mod is on screen only the per-task quota cost stays here |
 | Routing | next agent for each role, reason in the tooltip |
 | Recent | latest finished tasks and tool agents |
 
@@ -296,4 +302,4 @@ MIT. See [LICENSE](LICENSE).
 
 ## Automatic owner startup
 
-After bootstrap, project-local Codex configuration defaults to `features.daemon_auto_start = false`; with that setting, users can run plain `codex` without adding `--no-daemon`. Codex and Claude SessionStart hooks preserve existing handlers, start the idempotent status hub from the project root, and supply the agent-entry context. Workers in nested worktrees skip owner startup. A disconnected core is recorded in ignored runtime state and does not prevent the agent from accepting a task. Install/show Mission Control once with `scripts/herdr-app-install.sh`; the hub then supplies its live data automatically.
+After bootstrap, project-local Codex configuration defaults to `features.daemon_auto_start = false`; with that setting, users can run plain `codex` without adding `--no-daemon`. Antigravity, Codex and Claude SessionStart hooks preserve existing handlers, start the idempotent status hub from the project root, and supply the agent-entry context. Workers in nested worktrees skip owner startup. A disconnected core is recorded in ignored runtime state and does not prevent the agent from accepting a task. Install/show Mission Control once with `scripts/herdr-app-install.sh`; the hub then supplies its live data automatically.

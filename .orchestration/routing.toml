@@ -3,7 +3,7 @@
 
 # The orchestration owner: the only runtime that writes canonical .planning/.
 # Change it only at a durable boundary (OPERATIONS.md, "Owner handoff").
-owner = "claude"
+owner = "antigravity"
 
 # Stability levels that automatic routing may choose.
 auto_stability = ["supported"]
@@ -27,12 +27,12 @@ independent = true
 
 [roles.plan]
 strategy = "ordered"
-chain = ["claude", "codex", "kimi"]
+chain = ["codex", "claude", "kimi"]
 heavy = true
 
 [roles.research]
-strategy = "cheapest"
-chain = ["kimi", "opencode", "zcode", "codex", "claude"]
+strategy = "ordered"
+chain = ["codex", "kimi", "opencode", "zcode", "claude"]
 heavy = false
 
 [roles.debug]

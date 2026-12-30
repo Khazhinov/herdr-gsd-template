@@ -4,11 +4,12 @@ English | [Русский](COMPATIBILITY.ru.md)
 
 | Component | Version tested | Template requirement | Note |
 |---|---|---|---|
-| GSD Core | 1.26.0 | pin `1.26.0` | installer `--claude --local`; overlay keys are checked by a test |
-| herdr-core | 0.1.16 | `>= 0.1.16` | `hc run/wait/get/ls/label/kill/rm/connect`, documents, events |
+| GSD Core | 1.26.0 | pin `1.26.0` | installer `--antigravity --local`; overlay keys are checked by a test |
+| herdr-core | 0.1.23 | `>= 0.1.16` | `hc run/wait/get/ls/label/kill/rm/connect`, documents, events |
 | Herdr App | 0.1.11 (Windows) | optional | Mission Control mod and layout; core in WSL as an SSH machine |
+| Antigravity CLI | 1.6.5 | `>= 1.6.5` | Gemini Models, `agy usage --json`, SessionStart |
 | Claude Code | 2.1.316 | `>= 2.1.316` | statusline `rate_limits`, folder trust inheritance |
-| Codex CLI | 0.165.0 | `>= 0.165.0` | `--no-daemon`, `app-server` quota RPC, `-c projects.<path>.trust_level` |
+| Codex CLI | 0.180.0 | `>= 0.165.0` | `--no-daemon`, `app-server` quota RPC, `-c projects.<path>.trust_level` |
 | Node.js | 24.24.0 | `>= 24` | npm 11.21.3 |
 | Python | 3.12.3 | `>= 3.11` | `tomllib`, `datetime.UTC` |
 | Kimi Code | installed in `~/.kimi-code/bin`, subscription not paid | `candidate` | TUI without an initial prompt (`prompt = "send"`); smoke test not run |

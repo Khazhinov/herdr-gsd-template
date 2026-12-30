@@ -122,4 +122,13 @@ hook_path.write_text(json.dumps(add_startup(hook_data), indent=2) + "\n")
 data = json.loads(settings.read_text()) if settings.exists() else {}
 settings.write_text(json.dumps(add_startup(data), indent=2) + "\n")
 
+# Antigravity groups hooks by name, then by event.
+if (root / ".agents/gsd-core").is_dir():
+    hook_path = root / ".agents/hooks.json"
+    data = json.loads(hook_path.read_text()) if hook_path.exists() else {}
+    data["herdr-owner-start"] = {"SessionStart": [
+        {"type": "command", "command": startup + " --antigravity", "timeout": 40}
+    ]}
+    hook_path.write_text(json.dumps(data, indent=2) + "\n")
+
 print("runtime config reconciled")

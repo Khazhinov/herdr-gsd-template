@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
-cands = [Path(sys.argv[1])] if len(sys.argv) > 1 else [root / ".claude/gsd-core", Path.home() / ".claude/gsd-core"]
+cands = [Path(sys.argv[1])] if len(sys.argv) > 1 else [root / ".agents/gsd-core", root / ".claude/gsd-core", Path.home() / ".claude/gsd-core"]
 core = next((p for p in cands if (p / "bin/lib/config-schema.cjs").exists()), None)
 if core is None:
     print("gsd keys: SKIP (GSD not installed here)")

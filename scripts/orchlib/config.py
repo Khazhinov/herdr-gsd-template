@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ROLES = {"owner", "plan", "execute", "review", "research", "debug"}
 STABILITY = {"supported", "candidate", "experimental"}
 COST = {"cheap": 0, "standard": 1, "premium": 2}
-PROBES = {"codex", "claude", "static", "none"}
+PROBES = {"antigravity", "codex", "claude", "static", "none"}
 STRATEGIES = {"ordered", "cheapest", "use-or-lose"}
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
 

@@ -8,15 +8,20 @@ from pathlib import Path
 
 src = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(src / "scripts"))
-from orchlib import state
+from orchlib import config, state
 
 with tempfile.TemporaryDirectory() as td:
     root = Path(td)
     for name in ("scripts", ".orchestration"):
         shutil.copytree(src / name, root / name, ignore=shutil.ignore_patterns("runtime", "*.local.toml"))
-    (root / ".claude").mkdir()
-    (root / ".claude/gsd-core").symlink_to(src / ".claude/gsd-core")
-    tool = root / ".claude/gsd-core/bin/gsd-tools.cjs"
+    (root / ".agents").mkdir()
+    (root / ".agents/gsd-core").symlink_to(src / ".agents/gsd-core")
+    tool = root / ".agents/gsd-core/bin/gsd-tools.cjs"
+    assert state.gsd_tools(root) == str(tool)
+    hooks = json.loads((src / ".agents/hooks.json").read_text())
+    assert "gsd-check-update" in hooks
+    startup, = hooks["herdr-owner-start"]["SessionStart"]
+    assert startup["command"].endswith("--hook --antigravity")
     planning = root / ".planning"
     phase = planning / "phases/01-demo"
     phase.mkdir(parents=True)
@@ -47,15 +52,21 @@ Plan a test
 """)
     target = planning / "config.json"
     target.write_text('{"workflow":{"custom":true,"cross_runtime_execution":true}}')
-    for owner in ("claude", "codex", "codex"):
-        (root / ".orchestration/routing.local.toml").write_text(f'owner = "{owner}"\n')
+    for index, owner in enumerate(("antigravity", "claude", "codex", "antigravity")):
+        if index:
+            (root / ".orchestration/routing.local.toml").write_text(f'owner = "{owner}"\n')
         subprocess.run([sys.executable, "scripts/apply-gsd-policy.py"], cwd=root, check=True)
         data = json.loads(target.read_text())
         assert data["runtime"] == owner and data["workflow"]["custom"]
+    assert "models" not in data
+    (root / ".codex").mkdir()
+    (root / ".codex/gsd-core").symlink_to(src / ".agents/gsd-core")
+    assert state.gsd_tools(root, "codex") == str(root / ".codex/gsd-core/bin/gsd-tools.cjs")
+    assert state.gsd_query(root, tool, "config-get", "runtime") == "antigravity"
     for key, value in (("cross_ai_execution", False), ("cross_runtime_execution", False),
                        ("post_merge_gate", "always")):
         assert state.gsd_query(root, tool, "config-get", "workflow." + key) == value, key
-    result = state.planning(root)
+    result = state.planning(config.load(root))
     first = result["phases"][0]
     assert first["goal"] == "Show one task" and first["plans"][0]["tasks"][0]["name"] == "First task", result
     print("GSD policy and dashboard: PASS")

@@ -16,7 +16,7 @@ import { terminals, spaces, panes, layout, theme, run, exec, readTextFile, notif
 const NODE = "mission-control";
 const STATE_SUFFIX = "/.orchestration/runtime/state.json";
 const ROLES = [["execute", "exec"], ["review", "review"], ["plan", "plan"], ["research", "research"], ["debug", "debug"]];
-const PROVIDERS = { claude: "Claude", codex: "Codex" };
+const PROVIDERS = { antigravity: "Gemini", claude: "Claude", codex: "Codex" };
 
 // ---------------------------------------------------------------- helpers
 

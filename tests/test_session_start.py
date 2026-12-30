@@ -16,6 +16,14 @@ spec.loader.exec_module(startup)
 
 
 class SessionStartup(unittest.TestCase):
+    def test_antigravity_startup(self):
+        with patch.object(sys, "argv", ["startup", "--hook", "--antigravity"]), \
+             patch.object(json, "load", return_value={}), patch("builtins.print") as output, \
+             patch.object(startup, "start", return_value={"status": "ready"}):
+            startup.main()
+        message = json.loads(output.call_args.args[0])["injectSteps"][0]["systemMessage"]
+        self.assertIn("AGENTS.md", message["systemMessage"])
+
     def test_worker_does_not_start_owner_hub(self):
         with tempfile.TemporaryDirectory() as temp, patch.object(startup.subprocess, 'run') as run:
             root = Path(temp)
@@ -53,10 +61,12 @@ class SessionStartup(unittest.TestCase):
             existing = {'hooks': {'SessionStart': [{'hooks': [{'type': 'command', 'command': 'existing-hook'}]}]}}
             (root / '.codex/hooks.json').write_text(json.dumps(existing))
             (root / '.claude/settings.json').write_text(json.dumps(existing))
+            (root / '.agents/gsd-core').mkdir(parents=True)
+            (root / '.agents/hooks.json').write_text('{"existing-hook": {}}')
             snapshots = []
             for _ in range(2):
                 subprocess.run([sys.executable, str(root / 'scripts/reconcile-runtime-config.py')], check=True, capture_output=True)
-                snapshots.append([(root / p).read_text() for p in ('.codex/config.toml', '.codex/hooks.json', '.claude/settings.json')])
+                snapshots.append([(root / p).read_text() for p in ('.codex/config.toml', '.codex/hooks.json', '.claude/settings.json', '.agents/hooks.json')])
             self.assertEqual(*snapshots)
             self.assertIn('daemon_auto_start = true', snapshots[0][0])
             self.assertIn('[mcp_servers.example]', snapshots[0][0])

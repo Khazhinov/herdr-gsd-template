@@ -36,6 +36,10 @@ test -f "$target/herdr-app/files-custom/main.js"
 test -f "$target/herdr-app/files-custom/mod.json"
 grep -qxF '.orchestration/worktrees/' "$target/.gitignore"
 grep -qxF '.orchestration/runtime/' "$target/.gitignore"
+git -C "$target" check-ignore -q .agents/hooks.json
+git -C "$target" check-ignore -q .agents/mcp_config.json
+! git -C "$target" check-ignore -q .agents/skills/gsd-context-discipline/SKILL.md
+! git -C "$target" check-ignore -q .agents/skills/project/SKILL.md
 # second install must not duplicate ignore lines
 "$SOURCE/scripts/install-into-repo.sh" "$target" >/dev/null
 [[ $(grep -cxF '.orchestration/worktrees/' "$target/.gitignore") -eq 1 ]]

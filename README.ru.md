@@ -11,10 +11,13 @@
 1. начать новый проект;
 2. наложить слой оркестрации на существующий Git-репозиторий.
 
-Владелец (по умолчанию **Claude Code**) ведёт жизненный цикл GSD и единственный пишет canonical `.planning/`.
+Владелец (по умолчанию **Antigravity CLI**) ведёт жизненный цикл GSD и единственный пишет canonical `.planning/`.
 Остальная работа (ревью, исполнение планов, исследование, отладка) уходит **одноразовым воркерам**,
 которых планировщик выбирает по возможностям, живым квотам подписок, резервам и независимости ревью.
-По умолчанию тяжёлое исполнение получает **Codex**, пока его квота выше резерва, затем Claude.
+**Codex** первым получает задания на планирование, исполнение, ревью, исследование и отладку.
+Планировщик учитывает резерв, занятость и независимость ревью. Claude остаётся запасным вариантом.
+Для владельца выберите модель Gemini в `agy`. Шаблон учитывает меньший остаток за 5 часов и за неделю.
+Квоты Claude/GPT и кредиты Flow в этот остаток не входят.
 
 > Репозиторий вырос из доклада **«Разработка (почти) непрерывного цикла с блэк-джеком и GSD»**.
 > Контекст выступления и анонс: [Мысли и байты - пост о конференции](https://t.me/thoughts_and_bytes/27).
@@ -25,7 +28,8 @@
 - [Open GSD / GSD Core](https://github.com/open-gsd/gsd-core) - жизненный цикл проекта, артефакты планирования, верификация.
 - [herdr-core](https://github.com/herdrdev/herdr-core) (`hc`) - живущие терминалы для программ и агентов, связи родитель-потомок, события, машины.
 - [Herdr App](https://github.com/herdrdev/herdr-app) - необязательный нативный интерфейс; здесь в нём работает дашборд Mission Control.
-- [Claude Code](https://github.com/anthropics/claude-code) - владелец по умолчанию и резервный исполнитель.
+- Antigravity CLI (`agy`) - владелец по умолчанию.
+- [Claude Code](https://github.com/anthropics/claude-code) - дополнительный владелец и резервный исполнитель.
 - [OpenAI Codex](https://github.com/openai/codex) - приоритетный исполнитель и независимый ревьюер.
 
 Шаблон не является частью этих проектов и не аффилирован с их разработчиками.
@@ -38,7 +42,8 @@
 |---|---:|
 | GSD Core | `1.26.0` (pin в bootstrap) |
 | herdr-core `hc` | `>= 0.1.16` |
-| Claude Code | `>= 2.1.316` |
+| Antigravity CLI | `>= 1.6.5` |
+| Claude Code (необязательно) | `>= 2.1.316` |
 | Codex CLI | `>= 0.165.0` |
 | Node.js / npm | `>= 24` / `>= 10` (требование GSD) |
 | Python | `>= 3.11` (`tomllib`) |
@@ -57,11 +62,11 @@
 
 ### Для человека
 
-1. Установить Git, Python, Node.js, herdr-core (`hc`), Claude Code и, как приоритетного исполнителя, Codex CLI
+1. Установить Git, Python, Node.js, herdr-core (`hc`), Antigravity CLI (`agy`) и Codex CLI
    (версии - раздел «Проверенный baseline»). Herdr App необязателен: с ним каждый воркер получает свою вкладку.
 2. Создать проект (раздел «Новый проект») или наложить шаблон на репозиторий (раздел «Существующий репозиторий»);
    оба пути заканчиваются `./scripts/bootstrap.sh`.
-3. Открыть в Herdr App терминал внутри проекта и запустить в нём `claude`; первый запрос - в разделе «Новый проект».
+3. Открыть в Herdr App терминал внутри проекта и запустить в нём `agy`; первый запрос - в разделе «Новый проект».
    Терминал, открытый из App, несёт метку `herdr.space`, поэтому воркеры попадают в тот же space.
 4. Воркеры появляются вкладками `w-<id>` рядом с владельцем (правила выбора space - [OPERATIONS 3.2](.orchestration/docs/OPERATIONS.ru.md)).
    Без App: `hc ls`, `hc attach w-<id>`, `python3 scripts/orch.py watch`.
@@ -72,7 +77,7 @@
 
 ### Для агента-владельца
 
-1. Выполнить стартовые шаги `.claude/CLAUDE.md` (проверка владельца, скиллы, `doctor`, `hub start`, `status`).
+1. Выполнить стартовые шаги `AGENTS.md` (проверка владельца, скиллы, `doctor`, `hub start`, `status`).
 2. Проверить среду: `$HC_TERMINAL_ID` задан, `hc get "$HC_TERMINAL_ID"` показывает метку `herdr.space`;
    без метки воркеры уходят в space проекта.
 3. Запускать воркеров только через `orch.py dispatch`, без прямого `hc run` и без `herdr ...`. `dispatch`
@@ -95,11 +100,11 @@ Human ── Herdr App (Windows/macOS/Linux) ── Mission Control (мод + р
                     ▼
                herdr-core (hc)
                     │
-   Owner (Claude) ──┤ scripts/orch.py: route / dispatch / wait / collect
+   Owner (agy) ─────┤ scripts/orch.py: route / dispatch / wait / collect
      GSD lifecycle  │      │
-     .planning/     │      ├─ квоты: Codex app-server RPC, Claude statusline, static, unknown
+     .planning/     │      ├─ квоты: Gemini CLI, Codex RPC, Claude statusline, static, unknown
                     │      ├─ политика: .orchestration/routing.toml (цепочки, резервы, независимость)
-                    │      └─ реестр: .orchestration/agents.toml (claude, codex, kimi, zcode, ...)
+                    │      └─ реестр: .orchestration/agents.toml (antigravity, codex, claude, ...)
                     │
                     ├── w-<id>  Codex   execute  (worktree orch/<id>)
                     ├── w-<id>  Codex   review   (корень, только чтение)
@@ -139,10 +144,10 @@ git remote set-url origin <your-repository-url>
 ./scripts/bootstrap.sh
 ```
 
-Откройте папку в Herdr App (или любом терминале с `hc`), запустите `claude`. Первый запрос:
+Откройте папку в Herdr App (или любом терминале с `hc`), запустите `agy`. Первый запрос:
 
 ```text
-Initialize this repository according to .claude/CLAUDE.md: run doctor,
+Initialize this repository according to AGENTS.md: run doctor,
 start the orchestration hub, show quotas and routing, then wait for my GSD command.
 ```
 
@@ -178,6 +183,7 @@ python3 scripts/orch.py worktree merge 14-01
 | Агент | Источник | Достоверность |
 |---|---|---|
 | Codex | `codex app-server` -> `account/rateLimits/read` (окна 5ч/7д, кредиты сброса) | `official-rpc`; запасной путь - журналы сессий |
+| Antigravity | `agy usage --json` (Gemini Models, 5h/7d) | `official-cli` |
 | Claude | данные `rate_limits` из statusline, сохраняемые `orch.py statusline-tap` и, если установлена, глобальной обёрткой herdr-agent-kit (любая сессия) | `official-statusline`, устаревает через 30 мин |
 | Прочие | `quota = "static"` с бюджетом в `agents.local.toml` или `none` | `configured-static` / `unknown` |
 
@@ -209,7 +215,7 @@ herdr-agent-kit).
 | Active | работающие воркеры: статус, сообщение агента, время работы; Open, Peek, Stop |
 | Up next | ближайшие незапущенные планы |
 | Plan | весь план вехи: фазы ROADMAP, внутри волны, планы и задачи, насколько GSD их уже знает |
-| Limits | квоты по средам (Claude, Codex) по окнам с точным временем сброса в формате системы; пока на экране мод `agent-limits` из herdr-agent-kit, здесь остаётся только расход квоты на задачу |
+| Limits | квоты по средам (Gemini, Codex, Claude) по окнам с точным временем сброса в формате системы; пока на экране мод `agent-limits` из herdr-agent-kit, здесь остаётся только расход квоты на задачу |
 | Routing | агент следующей задачи каждой роли, причина во всплывающей подсказке |
 | Recent | последние завершённые задачи и tool-агенты |
 

@@ -7,7 +7,6 @@ Published three ways, all optional for orchestration itself:
                                        for Herdr App mods without polling)
 """
 
-import glob
 import json
 import re
 import subprocess
@@ -18,15 +17,14 @@ from . import advice, hc, quota, tasks
 from .config import project_name
 
 
-def gsd_tools(root):
-    for pat in (
-        ".claude/gsd-core/bin/gsd-tools.cjs",
-        ".codex/gsd-core/bin/gsd-tools.cjs",
-        str(Path.home() / ".claude/gsd-core/bin/gsd-tools.cjs"),
-    ):
-        hits = glob.glob(str(root / pat)) if not pat.startswith("/") else glob.glob(pat)
-        if hits:
-            return hits[0]
+def gsd_tools(root, runtime="antigravity"):
+    directories = {"antigravity": ".agents", "claude": ".claude", "codex": ".codex"}
+    preferred = directories.get(runtime)
+    for directory in dict.fromkeys([preferred, *directories.values(), Path.home() / ".claude"]):
+        if directory:
+            tool = root / directory / "gsd-core/bin/gsd-tools.cjs"
+            if tool.is_file():
+                return str(tool)
     return None
 
 
@@ -49,13 +47,15 @@ def gsd_query(root, tool, *args):
     return json.loads(Path(out[6:]).read_text() if out.startswith("@file:") else out)
 
 
-def planning(root):
+def planning(cfg):
     """The whole milestone plan as GSD knows it: every ROADMAP phase
     (`roadmap analyze`) and, for phases already planned, their plans, waves and
     tasks (`planning.inspect`, schema v1, GSD >= 1.19). Read-only queries."""
+    root = cfg["root"]
     if not (root / ".planning").exists():
         return {"available": False, "reason": "no .planning/"}
-    tool = gsd_tools(root)
+    owner = cfg["agents"][cfg["routing"]["owner"]]
+    tool = gsd_tools(root, owner.get("gsd_runtime"))
     if not tool:
         return {"available": False, "reason": "GSD not installed in this project"}
     try:
@@ -262,7 +262,7 @@ def compose(cfg, quotas=None, with_planning=True, terminals=None):
         "advice": advice.compute(
             cfg, quotas, sum(1 for t in tasks.all_tasks(cfg) if t.get("state") == "running")
         ),
-        "planning": planning(cfg["root"]) if with_planning else None,
+        "planning": planning(cfg) if with_planning else None,
     }
 
 

@@ -1,5 +1,5 @@
 {
-  "runtime": "claude",
+  "runtime": "antigravity",
   "model_profile": "adaptive",
   "parallelization": true,
   "planning": {
@@ -23,12 +23,6 @@
   },
   "review": {
     "default_reviewers": ["codex"]
-  },
-  "models": {
-    "planning": "opus",
-    "execution": "sonnet",
-    "verification": "sonnet",
-    "research": "sonnet"
   },
   "effort": {
     "default": "medium",

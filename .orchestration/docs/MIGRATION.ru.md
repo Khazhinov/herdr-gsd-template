@@ -25,6 +25,15 @@
 4. Перенести проектные параметры Codex (модель, уровень рассуждения, режим песочницы) в
    `.orchestration/agents.local.toml` (локально) или в `agents.toml` проекта (осознанное решение команды).
 5. Удалить файлы v0.1 из списка установщика.
-6. `npx --yes @opengsd/gsd-core@1.26.0 --claude --local`, затем `./scripts/reconcile-runtime-config.py`
+6. `npx --yes @opengsd/gsd-core@1.26.0 --antigravity --local`, затем `./scripts/reconcile-runtime-config.py`
    и `./scripts/apply-gsd-policy.py`.
 7. Проверка: `./scripts/doctor.sh`, `orch.py route execute`, пробная задача `review` только на чтение.
+
+## Переход на 0.3.0
+
+В существующем проекте сохраните действующего владельца при слиянии файлов.
+Для перехода на Antigravity добавьте запись агента, установите GSD с `--antigravity --local` и
+выполните `./scripts/reconcile-runtime-config.py`. Завершите текущий этап, сохраните состояние через
+`/gsd-pause-work` и передайте управление командой `python3 scripts/orch.py owner set antigravity`.
+Проверьте прежние настройки `models` и выберите Gemini. Стартуйте через `agy` и выполните
+`/gsd-resume-work`. Для возврата используйте тот же порядок с прежней средой.

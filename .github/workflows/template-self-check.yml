@@ -33,11 +33,11 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install pinned GSD into Claude project surface
+      - name: Install pinned GSD for Antigravity
         shell: bash
         run: |
           source .orchestration/versions.env
-          npx --yes "@opengsd/gsd-core@$GSD_VERSION" --claude --local
+          npx --yes "@opengsd/gsd-core@$GSD_VERSION" --antigravity --local
 
       - name: Reconcile starter-owned runtime settings
         run: ./scripts/reconcile-runtime-config.py
@@ -49,6 +49,8 @@ jobs:
         run: |
           python3 tests/gsd_runtime.py
           source .orchestration/versions.env
+          npx --yes "@opengsd/gsd-core@$GSD_VERSION" --claude --local
+          ./scripts/reconcile-runtime-config.py
           npx --yes "@opengsd/gsd-core@$GSD_VERSION" --codex --local
           ./scripts/reconcile-runtime-config.py
           ./scripts/reconcile-runtime-config.py

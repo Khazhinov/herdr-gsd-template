@@ -17,7 +17,7 @@ English | [Русский](ARCHITECTURE.ru.md)
 | Module | Purpose |
 |---|---|
 | `orchlib/config.py` | loads and validates `agents.toml`, `routing.toml` and the local `*.local.toml` overrides |
-| `orchlib/quota.py` | normalized quotas: Codex RPC, Codex logs, Claude statusline snapshot, static budget, `unknown`; one shared cache per account (`~/.cache/herdr-orch/quotas.json`) |
+| `orchlib/quota.py` | normalized quotas: Gemini (`agy usage --json`), Codex RPC, Codex logs, Claude statusline snapshot, static budget, `unknown`; one shared cache per account (`~/.cache/herdr-orch/quotas.json`) |
 | `orchlib/route.py` | pure deterministic selection function with a reason; contains no agent identifiers |
 | `orchlib/tasks.py` | starts a worker with `hc run`, task protocol, worktree, evidence check, `collect` |
 | `orchlib/state.py` | dashboard snapshot: routes, quotas, tasks, tool agents, `planning.inspect` |

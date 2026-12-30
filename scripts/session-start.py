@@ -47,6 +47,7 @@ def start(root=ROOT, cwd=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--hook', action='store_true')
+    parser.add_argument('--antigravity', action='store_true')
     args = parser.parse_args()
     payload = {}
     if args.hook:
@@ -59,7 +60,10 @@ def main():
         context = CONTEXT + f" SessionStart has already attempted owner startup: {report['status']}."
         if report['status'] == 'unavailable':
             context += ' Herdr startup needs attention; inspect .orchestration/runtime/session-start.json.'
-        if report['status'] != 'skipped':
+        if args.antigravity:
+            steps = [] if report['status'] == 'skipped' else [{'systemMessage': {'systemMessage': context}}]
+            print(json.dumps({'injectSteps': steps}))
+        elif report['status'] != 'skipped':
             print(json.dumps({'hookSpecificOutput': {'hookEventName': 'SessionStart', 'additionalContext': context}}))
     else:
         print(json.dumps(report, ensure_ascii=False))

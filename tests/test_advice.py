@@ -38,6 +38,7 @@ class Advice(unittest.TestCase):
         shutil.copytree(SRC, self.root, ignore=shutil.ignore_patterns(".git", "runtime", "worktrees", "__pycache__"))
         (self.root / ".orchestration/template.toml").write_text('version = "0.2.0"\nupstream = "none"\n')
         self.cfg = config.load(self.root)
+        self.cfg["routing"]["owner"] = "claude"  # exercise the optional statusline owner
 
     def tearDown(self):
         quota.CACHE_DIR = self.old_cache
@@ -51,6 +52,50 @@ class Advice(unittest.TestCase):
 
     def compute(self, quotas, running=0):
         return advice.compute(self.cfg, quotas, running, check_update=False)
+
+    def test_gemini_budget(self):
+        self.cfg = config.load(self.root)
+        self.cfg["agents"]["alternate"] = dict(self.cfg["agents"]["antigravity"])
+        buckets = [{"window": key, "remaining_fraction": fraction, "reset_time": "2099-01-01T00:00:00Z"}
+                   for key, fraction in (("weekly", .15), ("5h", .30))]
+        gemini = {"name": "Gemini Models", "buckets": buckets}
+        groups = [{"name": "Claude and GPT models", "buckets": []}, gemini]
+        def read():
+            return json.dumps({"command": {"data": {"groups": groups}}})
+        with mock.patch.object(quota.subprocess, "run") as run:
+            run.return_value.stdout = read()
+            shared = {}
+            owner = quota.probe(self.cfg, "antigravity", NOW, shared)
+            quota.probe(self.cfg, "alternate", NOW, shared)
+            self.assertEqual(run.call_count, 1)
+            self.assertEqual(run.call_args.args[0], ["agy", "usage", "--json"])
+            self.assertEqual(owner["effective_remaining_percent"], 15)
+            self.assertEqual([w["name"] for w in owner["windows"]], ["5h", "7d"])
+            result = self.compute({"antigravity": owner, "codex": q("codex", 80)})
+            self.assertTrue(any("set codex" in (i["command"] or "") for i in result["items"]))
+            for bad in (True, -1, 1.01, None, "0.5"):
+                buckets[0]["remaining_fraction"] = bad
+                run.return_value.stdout = read()
+                self.assertFalse(quota.probe_antigravity(NOW, 30)["available"])
+            buckets[0].update(remaining_fraction=1, reset_time="2000-01-01T00:00:00Z")
+            run.return_value.stdout = read()
+            self.assertFalse(quota.probe_antigravity(NOW, 30)["available"])
+            buckets.pop()
+            run.return_value.stdout = read()
+            self.assertFalse(quota.probe_antigravity(NOW, 30)["available"])
+            run.side_effect = FileNotFoundError()
+            self.assertFalse(quota.probe_antigravity(NOW, 30)["available"])
+
+    def test_local_owner_handoff_back_to_antigravity(self):
+        path = self.root / ".orchestration/routing.local.toml"
+        path.write_text('owner = "codex"\n')
+        args = SimpleNamespace(agent="antigravity", force=True, launch=True, space="caller")
+        with mock.patch.dict(os.environ, {"HC_TERMINAL_ID": "parent"}), \
+             mock.patch.object(orch.hc, "get"), mock.patch.object(orch.hc, "show"), \
+             mock.patch.object(orch.hc, "run", return_value={}) as launch:
+            orch.cmd_owner(config.load(self.root), args)
+        self.assertEqual(config.load(self.root)["routing"]["owner"], "antigravity")
+        self.assertEqual(launch.call_args.args[0][-3:-1], ["agy", "--prompt-interactive"])
 
     def test_context_thresholds(self):
         qs = {"claude": q("claude", 80), "codex": q("codex", 80)}

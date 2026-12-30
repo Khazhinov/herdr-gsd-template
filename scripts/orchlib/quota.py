@@ -324,13 +324,49 @@ def probe_static(agent, spec, now):
     return finish(res, 0, now)
 
 
+def probe_antigravity(now, stale_after_s):
+    """Read the default owner’s Gemini pool. Never pool third-party limits or credits."""
+    from datetime import datetime
+
+    source = "agy usage --json"
+    try:
+        result = subprocess.run(
+            ["agy", "usage", "--json"], stdin=subprocess.DEVNULL, capture_output=True,
+            text=True, timeout=15, check=True,
+        )
+        groups = json.loads(result.stdout)["command"]["data"]["groups"]
+        group, = [g for g in groups if g["name"] == "Gemini Models"]
+        windows = []
+        for key, name, minutes in (("5h", "5h", 300), ("weekly", "7d", 10080)):
+            bucket, = [b for b in group["buckets"] if b["window"] == key]
+            fraction = bucket["remaining_fraction"]
+            if type(fraction) not in (int, float) or not 0 <= fraction <= 1:
+                raise ValueError("invalid fraction")
+            reset = datetime.fromisoformat(bucket["reset_time"])
+            if reset.tzinfo is None:
+                raise ValueError("missing reset timezone")
+            if reset.timestamp() <= now:
+                raise ValueError("expired reset")
+            windows.append(window(name, 100 - 100 * fraction, reset.timestamp(), minutes, now))
+    except (OSError, subprocess.SubprocessError, KeyError, TypeError, ValueError, OverflowError):
+        return unknown("antigravity", "Gemini quota unavailable or incomplete", source)
+    return finish({
+        "agent": "antigravity", "confidence": "official-cli", "source": source,
+        "observed_at": now, "windows": windows, "extra": {},
+    }, stale_after_s, now)
+
+
 # ---------------------------------------------------------------- facade
+
+
+def live_probes():
+    return {"antigravity": probe_antigravity, "codex": probe_codex, "claude": probe_claude}
 
 
 def account(cfg, aid):
     """Agents that draw on one quota (variants of one CLI) share this key."""
     kind = cfg["agents"][aid].get("quota", "none")
-    return kind if kind in ("codex", "claude") else aid
+    return kind if kind in live_probes() else aid
 
 
 def probe(cfg, aid, now=None, shared=None):
@@ -341,11 +377,9 @@ def probe(cfg, aid, now=None, shared=None):
     stale_s = 60 * cfg["routing"].get("unknown_quota", {}).get("stale_after_minutes", 30)
     kind = a.get("quota", "none")
     shared = {} if shared is None else shared
-    if kind in ("codex", "claude"):
+    if kind in live_probes():
         if kind not in shared:
-            shared[kind] = (
-                probe_codex(now, stale_s) if kind == "codex" else probe_claude(now, stale_s)
-            )
+            shared[kind] = live_probes()[kind](now, stale_s)
         res = json.loads(json.dumps(shared[kind]))
         res["agent"] = aid
     elif kind == "static":
@@ -391,10 +425,8 @@ def all_quotas(cfg, max_age=60.0, refresh=False):
         key = account(cfg, aid)
         c = cache.get(key)
         if key not in refreshed and (refresh or not c or now - c.get("probed_at", 0) >= max_age):
-            if kind == "codex":
-                c = probe_codex(now, 0)
-            elif kind == "claude":
-                c = probe_claude(now, 0)
+            if kind in live_probes():
+                c = live_probes()[kind](now, 0)
             else:
                 c = unknown(aid, "no quota probe for this agent")
             c["probed_at"] = now

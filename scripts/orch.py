@@ -461,7 +461,7 @@ def cmd_watch(cfg, a):
         except OSError:
             m = 0
         if plan is None or m != plan_mtime or now - last_plan > 300:
-            next_plan = state.planning(cfg["root"])
+            next_plan = state.planning(cfg)
             if not last_plan or (plan or {}).get("phase") != (next_plan or {}).get("phase"):
                 advice.update(cfg, now, force=True)
             plan, plan_mtime, last_plan, changed = next_plan, m, now, True
@@ -594,10 +594,16 @@ def cmd_owner(cfg, a):
             "(or pass --force when the owner is gone)"
         )
     path = cfg["root"] / ".orchestration" / "routing.toml"
+    local = path.with_name("routing.local.toml")
+    if local.exists():
+        import tomllib
+        if "owner" in tomllib.loads(local.read_text()):
+            path = local
     text = path.read_text()
-    new, n = re.subn(r'(?m)^owner\s*=\s*"[^"]*"', f'owner = "{a.agent}"', text, count=1)
+    new, n = re.subn(r"""(?m)^[ \t]*owner[ \t]*=[ \t]*["'][a-z0-9_-]+["']""",
+                     f'owner = "{a.agent}"', text, count=1)
     if n != 1:
-        raise SystemExit("routing.toml has no owner line")
+        raise SystemExit("routing file has no editable owner line")
     gsd_path = cfg["root"] / ".planning" / "config.json"
     gsd_original = gsd_path.read_text() if gsd_path.exists() else None
     gsd_config = json.loads(gsd_original) if gsd_original is not None else None
@@ -622,7 +628,7 @@ def cmd_owner(cfg, a):
         if gsd_original is not None:
             gsd_path.write_text(gsd_original)
         raise
-    print(f"owner: {old} -> {a.agent} (routing.toml; commit it with the handoff)")
+    print(f"owner: {old} -> {a.agent} ({path.name})")
     running = [t["id"] for t in tasks.all_tasks(cfg) if t.get("state") == "running"]
     if running:
         print("running tasks continue; the new owner collects them: " + ", ".join(running))

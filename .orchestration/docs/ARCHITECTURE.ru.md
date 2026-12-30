@@ -17,7 +17,7 @@
 | Модуль | Назначение |
 |---|---|
 | `orchlib/config.py` | загрузка и проверка `agents.toml`, `routing.toml` и локальных переопределений `*.local.toml` |
-| `orchlib/quota.py` | нормализованные квоты: Codex RPC, журналы Codex, снимок statusline Claude, статический бюджет, `unknown`; общий кэш на учётную запись (`~/.cache/herdr-orch/quotas.json`) |
+| `orchlib/quota.py` | нормализованные квоты: Gemini (`agy usage --json`), Codex RPC, журналы Codex, снимок statusline Claude, статический бюджет, `unknown`; общий кэш на учётную запись (`~/.cache/herdr-orch/quotas.json`) |
 | `orchlib/route.py` | чистая детерминированная функция выбора с причиной; не содержит идентификаторов агентов |
 | `orchlib/tasks.py` | запуск воркера через `hc run`, протокол задачи, worktree, проверка доказательств, `collect` |
 | `orchlib/state.py` | снимок для дашбордов: маршруты, квоты, задачи, tool-агенты, `planning.inspect` |

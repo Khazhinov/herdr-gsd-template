@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 - 2026-12-30
+
+- Default to Antigravity as the sole planning owner and Codex first for planning tasks, execution, review, research and debugging. Existing projects can keep their owner.
+- Read the Gemini five-hour and weekly limits with `agy usage --json`. Keep third-party models and Flow credits separate. Handoff stays manual.
+- Bootstrap the selected GSD runtime, preserve its hooks and use its dashboard tools. Stop applying Claude model names to other runtimes. Check existing model overrides when upgrading.
+- Keep generated Antigravity settings and MCP data out of overlays. Test the three local installers and the 24 policy keys on GSD Core 1.26.0.
+
 ## 0.2.15 - 2026-12-30
 
 - Pin GSD Core 1.26.0. Keep Herdr in charge of dispatch and run the GSD post-merge gate after every merge.

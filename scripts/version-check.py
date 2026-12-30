@@ -43,7 +43,7 @@ def check(name, command, minimum, required=True):
         f"{name}: {'.'.join(map(str, got)) if got else 'unknown'} (baseline >= {minimum}) "
         f"{'OK' if ok else 'CHECK'}"
     )
-    return ok
+    return ok or not required
 
 
 def main():
@@ -56,9 +56,16 @@ def main():
     ok &= check("Node.js", ["node", "--version"], f"{e.get('NODE_MIN_MAJOR', '24')}.0.0")
     ok &= check("npm", ["npm", "--version"], f"{e.get('NPM_MIN_MAJOR', '10')}.0.0")
     ok &= check("herdr-core (hc)", ["hc", "--version"], e.get("HC_MIN_VERSION", "0.1.16"))
-    ok &= check("Claude Code", ["claude", "--version"], e.get("CLAUDE_MIN_VERSION", "2.1.316"))
+    from orchlib import config
+    cfg = config.load(ROOT)
+    owner = cfg["agents"][cfg["routing"]["owner"]]
+    runtime = owner.get("gsd_runtime")
+    ok &= check("Antigravity", ["agy", "--version"], e["AGY_MIN_VERSION"], runtime == "antigravity")
+    ok &= check("Claude Code", ["claude", "--version"], e["CLAUDE_MIN_VERSION"], runtime == "claude")
     ok &= check(
-        "Codex", ["codex", "--version"], e.get("CODEX_MIN_VERSION", "0.165.0"), required=False
+        "Codex", ["codex", "--version"], e.get("CODEX_MIN_VERSION", "0.165.0"), required=runtime == "codex" or any(
+            role["chain"][:1] == ["codex"] for role in cfg["routing"]["roles"].values()
+        )
     )
     return 1 if ns.strict and not ok else 0
 

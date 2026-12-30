@@ -25,6 +25,14 @@ English | [Русский](MIGRATION.ru.md)
 4. Move project Codex parameters (model, reasoning effort, sandbox mode) to
    `.orchestration/agents.local.toml` (local) or to the project's `agents.toml` (a deliberate team decision).
 5. Delete the v0.1 files from the installer's list.
-6. `npx --yes @opengsd/gsd-core@1.26.0 --claude --local`, then `./scripts/reconcile-runtime-config.py`
+6. `npx --yes @opengsd/gsd-core@1.26.0 --antigravity --local`, then `./scripts/reconcile-runtime-config.py`
    and `./scripts/apply-gsd-policy.py`.
 7. Check: `./scripts/doctor.sh`, `orch.py route execute`, a trial read-only `review` task.
+
+## Upgrading to 0.3.0
+
+Keep the current owner when merging into an existing project.
+To switch to Antigravity, merge the registry entry, install GSD with `--antigravity --local`
+and run `./scripts/reconcile-runtime-config.py`. At a durable boundary, run `/gsd-pause-work`,
+then `python3 scripts/orch.py owner set antigravity`. Review existing `models` overrides and
+choose Gemini. Start `agy` and run `/gsd-resume-work`. To return, repeat with the previous runtime.

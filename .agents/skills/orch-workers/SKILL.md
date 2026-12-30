@@ -22,7 +22,8 @@ preserve the worker flow and report the permission error. See OPERATIONS section
 
 ## 1. Facts you can rely on
 
-- `orch quota` shows live quota per agent. Sources: Codex app-server RPC (`official-rpc`),
+- `orch quota` shows live quota per agent. Antigravity uses `agy usage --json` (Gemini Models, 5h and weekly).
+  Other sources include Codex app-server RPC (`official-rpc`),
   Claude statusline snapshot (`official-statusline`), else `unknown`.
 - `orch route <role>` is a dry run: the agent that would be chosen and why. No side effects.
 - Routing is deterministic from `.orchestration/routing.toml`: chain order, reserves,

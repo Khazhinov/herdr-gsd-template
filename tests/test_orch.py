@@ -41,6 +41,14 @@ class Routing(unittest.TestCase):
         kw.setdefault("installed", {"claude": True, "codex": True, "kimi": True, "zcode": True})
         return route.decide(cfg(), role, quotas, now=NOW, **kw)
 
+    def test_default_roles(self):
+        c = cfg()
+        self.assertEqual(c["routing"]["owner"], "antigravity")
+        self.assertEqual(c["agents"]["antigravity"]["capabilities"], ["owner"])
+        for role in ("execute", "review", "research", "plan", "debug"):
+            d = self.decide(role, {"codex": q("codex", 75), "claude": q("claude", 95)})
+            self.assertEqual(d["selected"], "codex", role)
+
     def test_codex_first(self):
         d = self.decide("execute", {"codex": q("codex", 70), "claude": q("claude", 90)})
         self.assertEqual(d["selected"], "codex")
@@ -77,7 +85,9 @@ class Routing(unittest.TestCase):
         self.assertTrue(d["independent"])
 
     def test_review_falls_back_to_owner_marked_not_independent(self):
-        d = self.decide("review", {"codex": q("codex", 5), "claude": q("claude", 90)})
+        c = cfg()
+        c["routing"]["owner"] = "claude"
+        d = route.decide(c, "review", {"codex": q("codex", 5), "claude": q("claude", 90)}, now=NOW)
         self.assertEqual(d["selected"], "claude")
         self.assertFalse(d["independent"])
         self.assertIn("NOT independent", d["reason"])
@@ -97,8 +107,8 @@ class Routing(unittest.TestCase):
         self.assertEqual(d["selected"], "codex")
 
     def test_candidate_agents_not_auto_routed(self):
-        d = self.decide("research", {"codex": q("codex", 60), "claude": q("claude", 60)})
-        self.assertEqual(d["selected"], "codex")
+        d = self.decide("research", {"codex": q("codex", 0), "claude": q("claude", 60)})
+        self.assertEqual(d["selected"], "claude")
         self.assertIn("kimi (stability candidate", d["reason"])
 
     def test_busy_agent_skipped(self):
@@ -145,6 +155,7 @@ class Routing(unittest.TestCase):
 
     def test_owner_reserve_and_author_account(self):
         c = cfg()
+        c["routing"]["owner"] = "claude"
         d = route.decide(c, "execute", {"codex": q("codex", 10), "claude": q("claude", 38)}, now=NOW)
         self.assertIsNone(d["selected"])
         self.assertEqual(d["owner_quota"], {"7d": 38})
@@ -254,6 +265,7 @@ class Quotas(unittest.TestCase):
             quota.CACHE_DIR = Path(td)
             quota.QUOTA_CACHE = Path(td) / "quotas.json"
             c = cfg()
+            c["agents"] = {"codex": c["agents"]["codex"]}
             try:
                 with mock.patch.object(quota, "probe_codex", return_value=quota.finish(quota.codex_from_rpc(self.RPC, NOW), 0, NOW)) as probe:
                     a = quota.all_quotas(c, max_age=9999999999)
@@ -324,6 +336,7 @@ class Lifecycle(unittest.TestCase):
         self.repo = Path(self.td) / "proj"
         shutil.copytree(SRC, self.repo, ignore=shutil.ignore_patterns(".git", "runtime", "worktrees", "__pycache__", "docs"))
         (self.repo / ".orchestration/agents.local.toml").write_text(
+            '[agents.antigravity]\nquota = "static"\nquota_static = {remaining_percent = 80}\n'
             '[agents.codex]\nquota = "static"\nquota_static = {remaining_percent = 80}\n'
             '[agents.claude]\nquota = "static"\nquota_static = {remaining_percent = 90}\n')
         g = ["git", "-C", str(self.repo)]
@@ -434,6 +447,7 @@ class Lifecycle(unittest.TestCase):
         t = json.loads(out)
         self.assertEqual(t["quota_start"], 80)
         (self.repo / ".orchestration/agents.local.toml").write_text(
+            '[agents.antigravity]\nquota = "static"\nquota_static = {remaining_percent = 80}\n'
             '[agents.codex]\nquota = "static"\nquota_static = {remaining_percent = 62}\n'
             '[agents.claude]\nquota = "static"\nquota_static = {remaining_percent = 90}\n')
         Path(t["report"]).parent.mkdir(parents=True, exist_ok=True)
@@ -507,6 +521,7 @@ class Lifecycle(unittest.TestCase):
 
     def test_demanded_agent_must_be_eligible(self):
         (self.repo / ".orchestration/agents.local.toml").write_text(
+            '[agents.antigravity]\nquota = "static"\nquota_static = {remaining_percent = 80}\n'
             '[agents.codex]\nquota = "static"\nquota_static = {remaining_percent = 5}\n'
             '[agents.claude]\nquota = "static"\nquota_static = {remaining_percent = 90}\n')
         with self.assertRaises(SystemExit) as e:
@@ -539,7 +554,7 @@ class Lifecycle(unittest.TestCase):
         self.assertEqual(s["tasks"][0]["id"], "s1")
         self.assertEqual(s["tasks"][0]["live"]["state"], "live")
         # Limits are shown per agent environment, not per model variant.
-        self.assertEqual(sorted(s["providers"]), ["claude", "codex"])
+        self.assertEqual(sorted(s["providers"]), ["antigravity", "claude", "codex"])
         self.assertEqual(s["providers"]["codex"]["agents"], ["codex"])
 
     def test_account_ledger_serializes_concurrent_admission(self):

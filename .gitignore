@@ -8,3 +8,15 @@ docs/orch/*.tmp
 .orchestration/*.local.toml
 
 /.claude/settings.local.json
+/.agents/.gsd-*
+/.agents/gsd-*
+/.agents/agents/gsd-*
+/.agents/skills/gsd-*/
+!/.agents/skills/gsd-context-discipline/
+/.agents/hooks/
+/.agents/scripts/
+/.agents/hooks.json
+/.agents/settings.json
+/.agents/mcp_config.json
+/.codex/hooks.json
+/.claude/settings.json

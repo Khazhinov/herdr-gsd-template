@@ -37,7 +37,9 @@ copy_tree_conflict_safe() {
   done < <(find "$srcroot" -type f -print0)
 }
 
-copy_tree_conflict_safe .agents
+# A bootstrapped source also contains local GSD hooks, settings and MCP data.
+copy_tree_conflict_safe .agents/skills/gsd-context-discipline
+copy_tree_conflict_safe .agents/skills/orch-workers
 copy_tree_conflict_safe .orchestration
 copy_tree_conflict_safe scripts
 copy_tree_conflict_safe herdr-app
@@ -53,10 +55,13 @@ chmod +x "$TARGET"/scripts/*.sh "$TARGET"/scripts/*.py 2>/dev/null || true
 # Keep generated runtime state and local settings out of git.
 touch "$TARGET/.gitignore"
 for line in .orchestration/runtime/ .orchestration/merge-required/ .orchestration/worktrees/ \
-            .orchestration/agents.local.toml .orchestration/routing.local.toml \
-            /.claude/settings.local.json; do
+            .orchestration/agents.local.toml .orchestration/routing.local.toml; do
   grep -qxF "$line" "$TARGET/.gitignore" || echo "$line" >> "$TARGET/.gitignore"
 done
+
+while IFS= read -r line; do
+  grep -qxF "$line" "$TARGET/.gitignore" || echo "$line" >> "$TARGET/.gitignore"
+done < <(grep -E '^!?/\.(agents|codex|claude)/' "$SOURCE/.gitignore")
 
 # v0.1 leftovers: legacy Herdr TUI peers. Listed, never deleted automatically.
 legacy=()

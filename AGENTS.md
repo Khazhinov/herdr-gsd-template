@@ -1,4 +1,4 @@
-# Worker instructions (any coding agent)
+# Owner and worker instructions (any coding agent)
 
 For WSL Explorer links, follow [docs/wsl-links.md](docs/wsl-links.md), and test clicks in a fresh session. Preserve existing path conventions. Only edit agent rules on explicit request. Skip project setup and unrelated installers.
 
@@ -18,7 +18,8 @@ the machine out of git:
    the person set for this repository. Push and publish only when the person asks.
 5. In doubt whether something is private, do not commit it: ask the person.
 
-The orchestration owner is `owner` in `.orchestration/routing.toml`.
+Read `owner` in `.orchestration/routing.toml` with overrides from `.orchestration/routing.local.toml`.
+New projects use Antigravity (`agy`, Gemini) as owner and Codex first for every worker role.
 Do not infer ownership from `.planning/config.json`.
 
 When you were started by `scripts/orch.py dispatch`, you are a **worker**:
@@ -37,8 +38,10 @@ Any runtime can be a worker or the owner: the scheduler reads only `.orchestrati
 (command, capabilities, reset and compact commands, quota probe) and never branches on an agent id.
 A new runtime is a new entry there; its instruction file is this `AGENTS.md` or a one-line shim to it.
 
-If you are the owner (routing.toml says so), follow `.claude/CLAUDE.md` with your runtime in place of Claude
-and `.agents/skills/orch-workers/SKILL.md`.
+The owner reads `.agents/skills/gsd-context-discipline/SKILL.md` and `.agents/skills/orch-workers/SKILL.md`.
+Run `./scripts/doctor.sh --quiet` and `python3 scripts/orch.py status --no-planning` before dispatch.
+Collect pending reports first. Only the owner dispatches workers through `scripts/orch.py`.
+For Antigravity use a Gemini model and check context manually at phase boundaries.
 
 ## Owner startup without a special prompt
 

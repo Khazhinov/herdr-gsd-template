@@ -17,9 +17,9 @@ Versions checked on 2026-11-24. The template's supported minimums and GSD pin ar
 
 ## Bootstrap and GSD
 
-Bootstrap installs `@opengsd/gsd-core` with `--claude --local`. Run `./scripts/version-check.py --strict` in the shell that will launch the coordinator and dashboard. Both use Node from that shell's PATH. Use Node.js 24 LTS and npm 10 or newer. GSD generates `.claude/settings.local.json` with local executable paths. Keep it out of version control.
+Bootstrap installs `@opengsd/gsd-core` with `--antigravity --local`. Run `./scripts/version-check.py --strict` in the shell that will launch the coordinator and dashboard. Both use Node from that shell's PATH. Use Node.js 24 LTS and npm 10 or newer. Keep generated hooks, settings and MCP configuration under `.agents/` out of Git.
 
-GSD Core 1.26.0 (2026-12-30). Checks cover an upgrade from 1.24.0, all 28 overlay keys, effective CLI values, roadmap and task data. Run `./scripts/reconcile-runtime-config.py` after installing for Claude and again after adding Codex. It keeps one Codex agents table, hooks and the worker fan-out guard. Then run `./scripts/apply-gsd-policy.py` if a GSD project exists. It reads the current owner's `gsd_runtime`, including local overrides. Save custom policy overrides before reapplying.
+GSD Core 1.26.0 (2026-12-30). Checks cover an upgrade from 1.24.0, all 24 overlay keys, effective CLI values, roadmap and task data. Run `./scripts/reconcile-runtime-config.py` after installing for Antigravity, Claude or Codex. It keeps one Codex agents table, hooks and the worker fan-out guard. Then run `./scripts/apply-gsd-policy.py` if a GSD project exists. It reads the current owner's `gsd_runtime`, including local overrides. Save custom policy overrides before reapplying.
 
 Herdr handles dispatch. Both GSD paths (`cross_ai_execution` and `cross_runtime_execution`) default to off. Do not enable them for the same plans. On [GSD 1.26.0](https://github.com/open-gsd/gsd-core/releases/tag/v1.26.0) we set `post_merge_gate = always` to keep checks after each GSD merge. Herdr worktrees still require project checks and report collection. Owner handoff is tested with fake hc. Verify resume at a task boundary before rolling out to an active project.
 

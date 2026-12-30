@@ -9,7 +9,7 @@
 #   capabilities   roles it may take: owner, plan, execute, review, research, debug
 #   compact_command, clear_command   the runtime commands quoted by `orch.py advice`
 #   cost_tier      cheap < standard < premium
-#   quota          probe id in scripts/orchlib/quota.py (codex, claude, static, none);
+#   quota          probe id in scripts/orchlib/quota.py (antigravity, codex, claude, static, none);
 #                  agents with the same probe share one reading (model variants
 #                  of one account)
 #   quota_windows  optional: only these windows ("5h", "7d") gate routing; the
@@ -22,6 +22,17 @@
 # Projects override fields in .orchestration/agents.local.toml (git-ignored)
 # or by editing this file. Do not put unrestricted sandbox/approval flags here:
 # the public default must stay safe (see docs/SECURITY in OPERATIONS.md).
+
+# The owner uses the Gemini pool. Keep its account out of worker chains.
+[agents.antigravity]
+gsd_runtime = "antigravity"
+command = ["agy", "--prompt-interactive"]
+prompt = "arg"
+capabilities = ["owner"]
+cost_tier = "premium"
+quota = "antigravity"
+stability = "supported"
+max_parallel = 1
 
 [agents.claude]
 gsd_runtime = "claude"

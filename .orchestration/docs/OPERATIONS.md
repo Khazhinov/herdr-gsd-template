@@ -152,8 +152,13 @@ Reasons: the owner runs out of its vendor quota (`orch.py advice` suggests a swi
 2. The current owner runs `/gsd-pause-work`: GSD writes `.planning/HANDOFF.json` and `.continue-here.md` and commits them.
 3. GSD for the new owner is installed with the official installer (`npx @opengsd/gsd-core@<pin> --<runtime> --local`); for Codex the guard block of `.codex/config.toml` is reviewed.
 4. `orch.py owner set <agent> --launch` checks the `owner` capability and the freshness of `HANDOFF.json` (no older than `advice.handoff_max_age_minutes`), changes `owner` in `routing.toml` and GSD `runtime` in `config.json`, and starts the new owner as a tab in the space of the calling terminal (`--space project`: the project's space, see below). `--force` skips the check if the previous owner is unavailable.
-   Without `--launch` the command only changes both files; the person then starts the new owner with a plain `claude` or `codex` in a project terminal, and its bootstrap does the rest. An agent started while it is not the owner only reports the current owner and changes nothing.
-5. The new owner runs `orch.py hub start` (it restarts a hub whose configuration or code changed since its start), `/gsd-resume-work` and `orch.py status`; both configuration changes are committed with the handoff.
+   Without `--launch` the command only changes both files; the person then starts the new owner with a plain `agy`, `claude` or `codex` in a project terminal, and its bootstrap does the rest. An agent started while it is not the owner only reports the current owner and changes nothing.
+5. The new owner runs `orch.py hub start` (it restarts a hub whose configuration or code changed since its start), `/gsd-resume-work` and `orch.py status`; commit only shared settings with the handoff.
+
+When `routing.local.toml` defines the owner, `owner set` updates that local choice.
+Antigravity has no dashboard context telemetry. Check context manually between phases.
+`agy usage --json` supplies five-hour and weekly Gemini balances. An incomplete reading is `unknown`.
+Pause at a safe point when the weekly quota runs out. Handoff requires a human decision.
 
 ## 5.1. Owner context hygiene
 
