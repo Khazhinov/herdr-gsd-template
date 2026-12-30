@@ -250,6 +250,14 @@ def compose(cfg, quotas=None, with_planning=True, terminals=None):
         "project": project_name(cfg),
         "root": str(cfg["root"]),
         "owner": cfg["routing"]["owner"],
+        "agents": {
+            aid: {
+                "display": a.get("display") or aid,
+                "icon": a.get("icon") or "",
+                "quota": a.get("quota", "none"),
+            }
+            for aid, a in cfg["agents"].items()
+        },
         "updated_at": now,
         "quotas": {
             a: {

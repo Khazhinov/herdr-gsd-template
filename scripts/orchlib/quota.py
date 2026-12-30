@@ -324,43 +324,72 @@ def probe_static(agent, spec, now):
     return finish(res, 0, now)
 
 
-def probe_antigravity(now, stale_after_s):
-    """Read the default owner’s Gemini pool. Never pool third-party limits or credits."""
+def _agy_usage_groups():
+    result = subprocess.run(
+        ["agy", "usage", "--json"], stdin=subprocess.DEVNULL, capture_output=True,
+        text=True, timeout=15, check=True,
+    )
+    return json.loads(result.stdout)["command"]["data"]["groups"]
+
+
+def _probe_antigravity_group(now, stale_after_s, agent_id, group_name, label_desc, groups=None):
+    """Read one Antigravity quota pool without mixing Gemini and 3P limits."""
     from datetime import datetime
 
     source = "agy usage --json"
     try:
-        result = subprocess.run(
-            ["agy", "usage", "--json"], stdin=subprocess.DEVNULL, capture_output=True,
-            text=True, timeout=15, check=True,
-        )
-        groups = json.loads(result.stdout)["command"]["data"]["groups"]
-        group, = [g for g in groups if g["name"] == "Gemini Models"]
+        groups = _agy_usage_groups() if groups is None else groups
+        group, = [g for g in groups if g["name"] == group_name]
         windows = []
         for key, name, minutes in (("5h", "5h", 300), ("weekly", "7d", 10080)):
             bucket, = [b for b in group["buckets"] if b["window"] == key]
             fraction = bucket["remaining_fraction"]
             if type(fraction) not in (int, float) or not 0 <= fraction <= 1:
                 raise ValueError("invalid fraction")
-            reset = datetime.fromisoformat(bucket["reset_time"])
-            if reset.tzinfo is None:
-                raise ValueError("missing reset timezone")
-            if reset.timestamp() <= now:
-                raise ValueError("expired reset")
-            windows.append(window(name, 100 - 100 * fraction, reset.timestamp(), minutes, now))
+            raw_reset = bucket.get("reset_time")
+            if raw_reset:
+                reset = datetime.fromisoformat(raw_reset)
+                if reset.tzinfo is None:
+                    raise ValueError("missing reset timezone")
+                if reset.timestamp() <= now:
+                    raise ValueError("expired reset")
+                resets_at = reset.timestamp()
+            elif fraction == 1:
+                # Unused 100% bucket has not started its rolling reset window yet.
+                resets_at = None
+            else:
+                raise ValueError("missing reset time for partially used bucket")
+            windows.append(window(name, 100 - 100 * fraction, resets_at, minutes, now))
     except (OSError, subprocess.SubprocessError, KeyError, TypeError, ValueError, OverflowError):
-        return unknown("antigravity", "Gemini quota unavailable or incomplete", source)
+        return unknown(agent_id, f"{label_desc} quota unavailable or incomplete", source)
     return finish({
-        "agent": "antigravity", "confidence": "official-cli", "source": source,
-        "observed_at": now, "windows": windows, "extra": {},
+        "agent": agent_id, "confidence": "official-cli", "source": source,
+        "observed_at": now, "windows": windows, "extra": {"pool": group_name},
     }, stale_after_s, now)
+
+
+def probe_antigravity(now, stale_after_s):
+    """Read the default owner’s Gemini pool. Never pool third-party limits or credits."""
+    return _probe_antigravity_group(now, stale_after_s, "antigravity", "Gemini Models", "Gemini")
+
+
+def probe_antigravity_3p(now, stale_after_s):
+    """Read the Antigravity third-party (Claude/GPT) pool separately from Gemini."""
+    return _probe_antigravity_group(
+        now, stale_after_s, "antigravity-3p", "Claude and GPT models", "Antigravity 3P"
+    )
 
 
 # ---------------------------------------------------------------- facade
 
 
 def live_probes():
-    return {"antigravity": probe_antigravity, "codex": probe_codex, "claude": probe_claude}
+    return {
+        "antigravity": probe_antigravity,
+        "antigravity-3p": probe_antigravity_3p,
+        "codex": probe_codex,
+        "claude": probe_claude,
+    }
 
 
 def account(cfg, aid):

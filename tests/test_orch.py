@@ -591,9 +591,12 @@ class Lifecycle(unittest.TestCase):
         self.assertEqual(s["routing"]["execute"]["selected"], "codex")
         self.assertEqual(s["tasks"][0]["id"], "s1")
         self.assertEqual(s["tasks"][0]["live"]["state"], "live")
-        # Limits are shown per agent environment, not per model variant.
-        self.assertEqual(sorted(s["providers"]), ["antigravity", "claude", "codex"])
+        # Limits are shown per agent environment / quota pool, keeping Gemini and 3P separate.
+        self.assertEqual(sorted(s["providers"]), ["antigravity", "antigravity-3p", "claude", "codex"])
         self.assertEqual(s["providers"]["codex"]["agents"], ["codex"])
+        self.assertEqual(s["providers"]["antigravity-3p"]["agents"], ["antigravity-opus"])
+        self.assertEqual(s["agents"]["antigravity-opus"]["display"], "agy(opus 5.5 medium)")
+        self.assertEqual(s["agents"]["antigravity-opus"]["icon"], "◈")
 
     def test_account_ledger_serializes_concurrent_admission(self):
         c = config.load(self.repo)
@@ -837,6 +840,52 @@ class ShellChecks(unittest.TestCase):
                                capture_output=True, text=True)
             self.assertEqual(p.returncode, 0, p.stderr)
             self.assertTrue((wt / "scripts/orch.py").exists())
+
+
+    def test_antigravity_3p_probe_and_research_route(self):
+        from types import SimpleNamespace
+        from unittest import mock
+
+        now = 1_800_000_000.0
+        payload = json.dumps({
+            "command": {
+                "data": {
+                    "groups": [
+                        {
+                            "name": "Gemini Models",
+                            "buckets": [
+                                {"window": "5h", "remaining_fraction": 0.4, "reset_time": "2027-01-20T00:00:00Z"},
+                                {"window": "weekly", "remaining_fraction": 0.5, "reset_time": "2027-01-25T00:00:00Z"},
+                            ],
+                        },
+                        {
+                            "name": "Claude and GPT models",
+                            "buckets": [
+                                {"window": "5h", "remaining_fraction": 1},
+                                {"window": "weekly", "remaining_fraction": 0.97, "reset_time": "2027-01-25T00:00:00Z"},
+                            ],
+                        },
+                    ]
+                }
+            }
+        })
+        fake = SimpleNamespace(stdout=payload)
+        with mock.patch("orchlib.quota.subprocess.run", return_value=fake):
+            q_gem = quota.probe_antigravity(now, 1800)
+            q_3p = quota.probe_antigravity_3p(now, 1800)
+        self.assertTrue(q_gem["available"])
+        self.assertEqual(q_gem["effective_remaining_percent"], 40.0)
+        self.assertTrue(q_3p["available"])
+        self.assertEqual(q_3p["effective_remaining_percent"], 97.0)
+        self.assertEqual(
+            {w["name"]: (w["remaining_percent"], w["resets_at"]) for w in q_3p["windows"]}["5h"],
+            (100.0, None),
+        )
+        c = config.load(SRC)
+        quotas = {"antigravity": q_gem, "antigravity-opus": q_3p, "codex": q_gem}
+        d = route.decide(c, "research", quotas, installed={"antigravity-opus": True, "codex": True}, now=now)
+        self.assertEqual(d["selected"], "antigravity-opus")
+        self.assertNotEqual(quota.account(c, "antigravity"), quota.account(c, "antigravity-opus"))
 
 
 if __name__ == "__main__":

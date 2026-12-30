@@ -16,7 +16,14 @@ import { terminals, spaces, panes, layout, theme, run, exec, readTextFile, notif
 const NODE = "mission-control";
 const STATE_SUFFIX = "/.orchestration/runtime/state.json";
 const ROLES = [["execute", "exec"], ["review", "review"], ["plan", "plan"], ["research", "research"], ["debug", "debug"]];
-const PROVIDERS = { antigravity: "Gemini", claude: "Claude", codex: "Codex" };
+const PROVIDERS = { antigravity: "Gemini", "antigravity-3p": "Antigravity 3P", claude: "Claude", codex: "Codex" };
+const agentLabel = (s, aid) => {
+  if (!aid) return "none";
+  const meta = s && s.agents && s.agents[aid];
+  if (!meta) return aid;
+  const name = meta.display || aid;
+  return meta.icon ? `${meta.icon} ${name}` : name;
+};
 
 // ---------------------------------------------------------------- helpers
 
@@ -199,7 +206,7 @@ export default class MissionControl extends View {
     const tips = (s.advice && s.advice.items) || [];
     if (tips.length) root.child(this.section("Advice", t, null, tips.map((x, i) => this.adviceRow(x, i, t))));
     root.child(this.section("Active", t, running.length ? String(running.length) : null,
-      running.length ? running.map((x) => this.workerCard(x, termByTask[x.id], m, t))
+      running.length ? running.map((x) => this.workerCard(s, x, termByTask[x.id], m, t))
         : [div().text_color(t.dim).child("No workers running")]));
     const next = this.upNext(p, running);
     if (next.length) {
@@ -212,7 +219,7 @@ export default class MissionControl extends View {
     if (lim.length) root.child(this.section("Limits", t, null, lim));
     root.child(this.section("Routing", t, null, [this.routing(s, hub, t)]));
     const done = s.tasks.filter((x) => x.state !== "running").sort((a, b) => (b.finished_at || 0) - (a.finished_at || 0)).slice(0, 3);
-    if (done.length || (s.tools || []).length) root.child(this.section("Recent", t, null, [...done.map((x) => this.doneRow(x, t)),
+    if (done.length || (s.tools || []).length) root.child(this.section("Recent", t, null, [...done.map((x) => this.doneRow(s, x, t)),
       ...(s.tools || []).map((tool) => this.toolRow(tool, m, t))]));
     return root;
   }
@@ -222,7 +229,7 @@ export default class MissionControl extends View {
     return v_flex().gap(3)
       .child(h_flex().items_center().gap(6)
         .child(div().flex_1().font_semibold().text_size(13.5).truncate().child(s.project))
-        .child(this.pill(`owner ${s.owner}`, t))
+        .child(this.pill(`owner ${agentLabel(s, s.owner)}`, t))
         .when(Boolean(s.advice && s.advice.context && s.advice.context.tokens), (el) => el.child(
           this.pill(`ctx ${Math.round(s.advice.context.tokens / 1000)}k`, t)))
         .child(div().id("hub").text_color(t.dim).text_size(11).tooltip("Peek at the hub terminal")
@@ -268,7 +275,7 @@ export default class MissionControl extends View {
   }
 
   // ---- active workers: one compact row each, status + what the agent says
-  workerCard(x, term, m, t) {
+  workerCard(s, x, term, m, t) {
     const addr = term ? term.address : qualify(m, x.live && x.live.address);
     // Programs that report no OSC status have status null.
     const raw = term ? term.status : x.live && x.live.status;
@@ -288,7 +295,7 @@ export default class MissionControl extends View {
           .child(icon(`o-${x.id}`, "open", () => run("agent.focus", { terminal: addr })))
           .child(icon(`p-${x.id}`, "peek", () => run("terminal.peek", { terminal: addr })))
           .child(icon(`k-${x.id}`, "stop", () => run("terminal.kill", { terminal: addr }), t.blocked))))
-      .child(div().pl(13).text_size(10.5).text_color(t.dim).child(`${x.agent} · ${x.role} · ${elapsed}`));
+      .child(div().pl(13).text_size(10.5).text_color(t.dim).child(`${agentLabel(s, x.agent)} · ${x.role} · ${elapsed}`));
   }
 
   // ---- nearest plans that are neither done nor running
@@ -407,7 +414,7 @@ export default class MissionControl extends View {
     const reviews = Object.entries(s.reviews_by_author || {});
     const rows = ROLES.filter(([role]) => role !== "review" || !reviews.length);
     for (const [author, decision] of reviews) {
-      rows.push([`review-${author}`, `review ${author} ->`, decision]);
+      rows.push([`review-${author}`, `review ${agentLabel(s, author)} ->`, decision]);
     }
     for (const [role, short, decision] of rows) {
       const d = decision || s.routing[role];
@@ -417,7 +424,7 @@ export default class MissionControl extends View {
         .tooltip(d.reason)
         .child(div().text_size(10.5).text_color(t.dim).child(short))
         .child(div().text_size(11).text_color(d.selected ? (over ? t.ansi3 : t.foreground) : t.blocked)
-          .child(d.selected || "none"))
+          .child(agentLabel(s, d.selected)))
         .when(d.independent === false, (el) => el.child(div().text_color(t.ansi3).child("!"))));
     }
     const overrides = Object.keys(s.override || {});
@@ -429,12 +436,12 @@ export default class MissionControl extends View {
     return grid;
   }
 
-  doneRow(x, t) {
+  doneRow(s, x, t) {
     const ok = x.state === "complete";
     return h_flex().gap(6).items_center()
       .child(div().w(12).text_color(ok ? t.done : t.blocked).child(ok ? "✓" : "!"))
       .child(div().w(120).truncate().child(x.id))
-      .child(div().flex_1().truncate().text_color(t.dim).text_size(11).child(`${x.agent} · ${x.verdict || x.state}`));
+      .child(div().flex_1().truncate().text_color(t.dim).text_size(11).child(`${agentLabel(s, x.agent)} · ${x.verdict || x.state}`));
   }
 
   toolRow(tool, m, t) {

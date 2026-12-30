@@ -33,7 +33,7 @@ heavy = true
 
 [roles.research]
 strategy = "ordered"
-chain = ["codex", "kimi", "opencode", "zcode", "claude"]
+chain = ["antigravity-opus", "codex", "kimi", "opencode", "zcode", "claude"]
 heavy = false
 
 [roles.debug]
