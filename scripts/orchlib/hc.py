@@ -232,6 +232,19 @@ def _inside(path, root):
     return p == r or p.startswith(r + os.sep)
 
 
+def in_project(term, root):
+    """Trust a live cd. WSL may omit the drive prefix of the launch directory."""
+    launch = term.get("cwd") or ""
+    current = (term.get("foreground") or {}).get("cwd") or launch
+    if not current:
+        return False
+    if _inside(current, root):
+        return True
+    parts = launch.split("/", 3)
+    return (len(parts) == 4 and parts[:2] == ["", "mnt"] and len(parts[2]) == 1
+            and _inside(launch, root) and _inside("/".join(parts[:3]) + current, root))
+
+
 def _tab_terminals(node):
     if (node.get("content") or {}).get("terminal"):
         yield node["content"]["terminal"]
@@ -254,11 +267,11 @@ def project_space(value, root, terminals):
     """The space whose terminals work inside `root` now; else one created inside `root`.
     The App names a space after the live folder of its tabs; `folder` keeps the folder the space
     was created in, so it is only a fallback (same rule as Mission Control)."""
-    cwd = {t.get("address"): (t.get("foreground") or {}).get("cwd") or t.get("cwd") for t in terminals}
+    members = {t["address"] for t in terminals if t.get("address") and in_project(t, root)}
     created = None
     for sp in value.get("spaces", []):
         for tab in sp.get("tabs") or []:
-            if any(cwd.get(a) and _inside(cwd[a], root) for a in _tab_terminals(tab.get("root") or {})):
+            if any(a in members for a in _tab_terminals(tab.get("root") or {})):
                 return sp["id"]
         if created is None and sp.get("folder") and _inside(sp["folder"], root):
             created = sp["id"]

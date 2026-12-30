@@ -49,6 +49,8 @@ def decide(
     weight = "heavy" if heavy else "light"
     owner = r["owner"]
     owner_account = account(cfg, owner)
+    strict = role == "review" and pol.get("strict_independence", False)
+    author = exclude_account or owner_account
     owner_quota = {
         w["name"]: w["remaining_percent"] for w in (quotas.get(owner) or {}).get("windows", [])
     }
@@ -83,6 +85,8 @@ def decide(
         if n >= cap:
             deny(f"busy {n}/{cap}")
         acct = account(cfg, aid)
+        if strict and acct == author:
+            deny("author account cannot review its own work")
         account_cap = r.get("accounts", {}).get(acct, {}).get("max_parallel")
         if account_cap is not None and running.get(f"account:{acct}", 0) >= account_cap:
             deny(f"account busy {running[f'account:{acct}']}/{account_cap}")
@@ -131,9 +135,8 @@ def decide(
 
     eligible = [c for c in cands if c["eligible"]]
     pool = eligible
-    if pol.get("independent"):
-        excluded = exclude_account or owner_account
-        pool = [c for c in eligible if account(cfg, c["agent"]) != excluded] or eligible
+    if pol.get("independent") and not strict:
+        pool = [c for c in eligible if account(cfg, c["agent"]) != author] or eligible
 
     pick, how = None, strategy
     if override and any(c["agent"] == override for c in eligible):
@@ -152,8 +155,8 @@ def decide(
 
     selected = pick["agent"] if pick else None
     independent = (
-        (account(cfg, selected) != (exclude_account or owner_account))
-        if (pol.get("independent") and selected)
+        account(cfg, selected) != author
+        if (strict or pol.get("independent")) and selected
         else None
     )
     if pick:
@@ -166,7 +169,7 @@ def decide(
         if skipped:
             reason += " | skipped " + ", ".join(skipped)
         if independent is False:
-            reason += " | NOT independent: only the owner was eligible"
+            reason += " | NOT independent: same account as the author"
     else:
         reason = f"no eligible agent for {role}/{weight}: " + ", ".join(
             f"{c['agent']} ({'; '.join(c['why'])})" for c in cands

@@ -47,6 +47,7 @@ Bootstrap complete.
 
   1. Open the repository in Herdr App (or any terminal with herdr-core hc).
   2. Start the owner: $owner_cli
+     In an already open owner session, run python3 scripts/session-start.py from the root once.
   3. First prompt:
        Initialize this repository according to AGENTS.md: run doctor,
        start the orchestration hub, show quotas and routing, then wait for my GSD command.

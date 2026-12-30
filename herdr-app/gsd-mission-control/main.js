@@ -97,14 +97,22 @@ export default class MissionControl extends View {
     // first opened (it does not follow a later `cd`), so it is a fallback for a
     // space whose panes report no folder.
     const tabIds = new Set(space.tabs.map((t) => t.id));
-    let cwds = panes().filter((p) => tabIds.has(p.tab)).map((p) => p.cwd).filter(Boolean);
-    if (!cwds.length && space.folder) cwds = [space.folder];
-    return terminals().find((t) => {
-      if (!(t.state === "live" && t.labels && t.labels["orch.hub"] && t.labels["orch.state"])) return false;
-      if ((machineOf(t.address) || null) !== (space.machine || null)) return false;
-      const root = t.labels["orch.state"].replace(STATE_SUFFIX, "");
-      return cwds.some((c) => inside(c, root));
-    }) || null;
+    const views = panes().filter((p) => tabIds.has(p.tab));
+    const hubs = terminals().filter((t) =>
+      t.state === "live" && t.labels && t.labels["orch.hub"] && t.labels["orch.state"] &&
+      (machineOf(t.address) || null) === (space.machine || null));
+    const root = (t) => t.labels["orch.state"].replace(STATE_SUFFIX, "");
+    // A real cd wins over any launch label, irrespective of hub enumeration order.
+    const live = hubs.find((t) => views.some((p) => inside(p.cwd, root(t))));
+    if (live) return live;
+    const linked = hubs.find((t) => {
+      const ids = (t.labels["orch.panes"] || "").split(" ").filter(Boolean);
+      const short = root(t).replace(/^\/mnt\/[a-z]\//, "/");
+      return views.some((p) => (!p.cwd || inside(p.cwd, short)) &&
+        ids.some((id) => qualify(space.machine, id) === p.terminal));
+    });
+    if (linked || views.some((p) => p.cwd)) return linked || null;
+    return hubs.find((t) => inside(space.folder, root(t))) || null;
   }
 
   // A hidden layout node stops rendering and could never show itself again,
@@ -396,10 +404,15 @@ export default class MissionControl extends View {
 
   routing(s, hub, t) {
     const grid = h_flex().flex_wrap().gap(6);
-    for (const [role, short] of ROLES) {
-      const d = s.routing[role];
+    const reviews = Object.entries(s.reviews_by_author || {});
+    const rows = ROLES.filter(([role]) => role !== "review" || !reviews.length);
+    for (const [author, decision] of reviews) {
+      rows.push([`review-${author}`, `review ${author} ->`, decision]);
+    }
+    for (const [role, short, decision] of rows) {
+      const d = decision || s.routing[role];
       if (!d) continue;
-      const over = s.override && s.override[role];
+      const over = s.override && s.override[decision ? "review" : role] === d.selected;
       grid.child(h_flex().id(`r-${role}`).items_center().gap(4).px(6).py(2).rounded(6).bg(t.surface)
         .tooltip(d.reason)
         .child(div().text_size(10.5).text_color(t.dim).child(short))

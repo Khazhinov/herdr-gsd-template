@@ -21,9 +21,10 @@ heavy = true
 strategy = "ordered"
 chain = ["codex", "kimi", "opencode", "zcode", "claude"]
 heavy = false
-# Prefer an agent other than the owner; falling back to the owner is allowed
-# but the decision is marked independent = false.
+# Prefer another account. Pass --of TASK for a worker's result (default author: owner).
 independent = true
+# Set true to forbid fallback and overrides on the author's account.
+strict_independence = false
 
 [roles.plan]
 strategy = "ordered"

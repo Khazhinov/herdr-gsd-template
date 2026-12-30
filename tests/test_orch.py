@@ -49,6 +49,23 @@ class Routing(unittest.TestCase):
             d = self.decide(role, {"codex": q("codex", 75), "claude": q("claude", 95)})
             self.assertEqual(d["selected"], "codex", role)
 
+    def test_strict_review_rejects_author_account_even_with_override(self):
+        c = cfg()
+        c["agents"]["alternate"] = dict(c["agents"]["codex"])
+        review = c["routing"]["roles"]["review"]
+        review.update(chain=["alternate", "codex", "claude"], strict_independence=True)
+        args = dict(exclude_account="codex", override="alternate")
+        decision = route.decide(c, "review", {}, **args)
+        self.assertEqual(decision["selected"], "claude")
+        self.assertTrue(decision["independent"])
+        alone = {"alternate": True, "codex": True}
+        self.assertIsNone(route.decide(c, "review", {}, installed=alone, **args)["selected"])
+        review["strict_independence"] = False
+        self.assertFalse(route.decide(c, "review", {}, installed=alone, **args)["independent"])
+        review["strict_independence"] = "false"
+        with self.assertRaises(config.ConfigError):
+            config.validate(c)
+
     def test_codex_first(self):
         d = self.decide("execute", {"codex": q("codex", 70), "claude": q("claude", 90)})
         self.assertEqual(d["selected"], "codex")
@@ -497,6 +514,27 @@ class Lifecycle(unittest.TestCase):
         self.assertEqual(spaces[0]["folder"], os.path.realpath(self.repo))
         self.assertEqual(self.worker_space("v1"), spaces[0]["id"])
 
+    def test_strict_review_dispatch_and_dashboard(self):
+        (self.repo / ".orchestration/routing.local.toml").write_text(
+            '[roles.review]\nchain = ["codex", "claude"]\nstrict_independence = true\n')
+        c = config.load(self.repo)
+        tasks.override_set(c, "review", "codex")
+        with mock.patch.object(tasks, "ledger", wraps=tasks.ledger) as read:
+            snap = state.compose(c, with_planning=False, terminals=[])
+            self.assertEqual(read.call_count, 1)
+        self.assertEqual(snap["routing"]["review"]["selected"], "codex")
+        reviews = snap["reviews_by_author"]
+        self.assertEqual(reviews["antigravity"]["selected"], "codex")
+        self.assertEqual(reviews["claude"]["selected"], "codex")
+        self.assertEqual(reviews["codex"]["selected"], "claude")
+        tasks.save_task(c, {"id": "author", "agent": "codex", "state": "complete"})
+        args = ("dispatch", self.task(), "--role", "review", "--id", "peer", "--of", "author")
+        with self.assertRaisesRegex(SystemExit, "not eligible"):
+            self.run_orch(*args, "--agent", "codex")
+        peer = json.loads(self.run_orch(*args, "--json")[1])
+        self.assertEqual(peer["agent"], reviews["codex"]["selected"])
+        self.assertTrue(peer["independent"])
+
     def test_worker_in_caller_space(self):
         self.hc_state({"terms": {"t0": {"address": "t0", "name": "me", "state": "live", "cwd": "/x",
                                         "labels": {"herdr.space": "spCALLER"}}}})
@@ -700,6 +738,31 @@ class Planning(unittest.TestCase):
 
 
 class Hub(unittest.TestCase):
+    def test_wsl_launch_panes_and_project_tools(self):
+        c = cfg()
+        root = "/mnt/" + "x/work/app"
+        c["root"] = Path(root)
+        tab = dict(address="tab", state="live", cwd=root, foreground={"cwd": "/work/app/src"})
+        other = dict(tab, address="other", cwd="/other/app", foreground={"cwd": "/other/app"})
+        terms = [tab, other, dict(tab, address="hub"), dict(tab, state="exited", address="old")]
+        self.assertTrue(hc.in_project(tab, root))
+        self.assertFalse(hc.in_project(dict(tab, foreground={"cwd": "/work/app2"}), root))
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(tasks, "runtime", return_value=Path(d)), \
+                mock.patch.object(hc, "doc_put_once"), mock.patch.object(hc, "label") as label:
+            state.publish(c, dict(project="app", quotas={}, routing={}, updated_at=1), hub="hub", terminals=terms)
+            self.assertEqual(label.call_args.args[1]["orch.panes"], "tab")
+
+        def tool(name, cwd, **labels):
+            return dict(cwd=cwd, labels={"orch.tool": name, **labels})
+
+        terms += [tool("direct", root), tool("foreign", root, **{"orch.project": "other"}),
+                  tool("kit", "/external", **{"orch.owner": "tab"}),
+                  tool("external", "/external"), tool("same", "/other/app", **{"orch.project": "app"}),
+                  tool("wrong", root, **{"orch.owner": "other"}),
+                  tool("by-root", "/external", **{"orch.root": root})]
+        self.assertEqual([t["labels"]["orch.tool"] for t in state.project_tools(c, terms)],
+                         ["direct", "kit", "by-root"])
+
     def test_project_busy_ignores_hub_dead_and_foreign_terminals(self):
         import importlib.util
         spec = importlib.util.spec_from_file_location("orch_cli", SRC / "scripts/orch.py")

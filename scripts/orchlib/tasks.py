@@ -239,12 +239,12 @@ def decide(cfg, role, quotas=None, **kw):
     )
 
 
-def preview(cfg, quotas=None):
+def preview(cfg, quotas=None, *, overrides=None, ledger_data=None):
     """What each role would get right now (dashboard, `orch.py route`)."""
     quotas = quotas or quota.all_quotas(cfg)
-    ov = override_get(cfg)
+    ov = override_get(cfg) if overrides is None else overrides
     return {
-        role: decide(cfg, role, quotas, override=ov.get(role))
+        role: decide(cfg, role, quotas, override=ov.get(role), ledger_data=ledger_data)
         for role in cfg["routing"].get("roles", {})
     }
 

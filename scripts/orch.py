@@ -379,7 +379,7 @@ def project_busy(terms, root, hub):
     return any(
         t.get("state") == "live"
         and t.get("address") != hub
-        and (t.get("cwd") == root or str(t.get("cwd") or "").startswith(root + "/"))
+        and hc.in_project(t, root)
         for t in terms
     )
 
@@ -479,7 +479,7 @@ def cmd_watch(cfg, a):
             s = state.compose(cfg, quotas, with_planning=False, terminals=terms)
             s["planning"] = plan
             rev += 1
-            state.publish(cfg, s, hub=hub, rev=rev)
+            state.publish(cfg, s, hub=hub, rev=rev, terminals=terms)
             if a.hub:
                 watched.update(
                     t["parent"] for t in s["tasks"]

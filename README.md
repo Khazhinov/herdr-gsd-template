@@ -193,6 +193,16 @@ Role strategies: `ordered` (first suitable agent in the chain), `cheapest` (by `
 
 ### Mission Control
 
+After installing or updating in an already open owner session, run
+`python3 scripts/session-start.py` once from the project root. Check for `"status": "ready"`.
+New sessions use the SessionStart hook. This starts the publisher or replaces a stale one.
+Back up custom mod edits before reinstalling the mod.
+
+In WSL the panel matches a shortened path against a terminal ID on the same machine.
+After a `cd`, the current folder takes priority. Recent includes project tools and external Kit
+workers with a known project caller. A short project name alone is insufficient.
+[Cross-review preset and strict independence](.orchestration/docs/REVIEW.md#3-independence).
+
 ```bash
 python3 scripts/orch.py hub start        # state publisher in its own hc terminal
 ./scripts/herdr-app-install.sh           # mod + "GSD Mission Control" layout in Herdr App

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1 - 2026-12-30
+
+- Match Mission Control to live WSL panes on the correct machine. Prefer the current directory after a directory change. Explain how to start the publisher in an existing session.
+- Limit Recent to project tools, including external Agent Kit workers with a known project caller.
+- Add optional strict review independence across account variants, per-author routes and a local Antigravity and Codex cross-review preset. Keep default routing and commit ownership unchanged.
+
 ## 0.3.0 - 2026-12-30
 
 - Default to Antigravity as the sole planning owner and Codex first for planning tasks, execution, review, research and debugging. Existing projects can keep their owner.

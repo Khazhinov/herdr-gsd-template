@@ -183,6 +183,45 @@ def providers(cfg, quotas, now, costs=None):
     return out
 
 
+def project_tools(cfg, terms):
+    """Kit workers run outside the project. Match their caller, never just a short name."""
+    root = cfg["root"]
+    project = project_name(cfg)
+    callers = {t["address"] for t in terms if t.get("address") and t.get("state") == "live"
+               and hc.in_project(t, root)}
+    for term in terms:
+        labels = term.get("labels") or {}
+        if not labels.get("orch.tool") or labels.get("orch.project", project) != project:
+            continue
+        if labels.get("orch.root"):
+            belongs = labels["orch.root"] == str(root)
+        elif labels.get("orch.owner"):
+            belongs = labels["orch.owner"] in callers
+        else:
+            belongs = hc.in_project(term, root)
+        if belongs:
+            yield term
+
+
+def summary(d):
+    return {k: d[k] for k in ("selected", "weight", "strategy", "independent", "reason")}
+
+
+def review_routes(cfg, quotas, override, data):
+    roles = cfg["routing"].get("roles", {})
+    if not roles.get("review", {}).get("strict_independence"):
+        return {}
+    authors = [cfg["routing"]["owner"]]
+    for role, policy in roles.items():
+        if role != "review":
+            authors.extend(policy.get("chain", []))
+    return {
+        author: summary(tasks.decide(cfg, "review", quotas, override=override, ledger_data=data,
+                                     exclude_account=quota.account(cfg, author)))
+        for author in dict.fromkeys(authors)
+    }
+
+
 def compose(cfg, quotas=None, with_planning=True, terminals=None):
     quotas = quotas or quota.all_quotas(cfg)
     now = time.time()
@@ -200,9 +239,12 @@ def compose(cfg, quotas=None, with_planning=True, terminals=None):
             else t.get("status"),
             "state": t.get("state"),
         }
-        for t in terms
-        if (t.get("labels") or {}).get("orch.tool")
+        for t in project_tools(cfg, terms)
     ]
+    overrides = tasks.override_get(cfg)
+    with tasks.admission():
+        data = tasks.ledger()
+    routes = tasks.preview(cfg, quotas, overrides=overrides, ledger_data=data)
     return {
         "schema": 1,
         "project": project_name(cfg),
@@ -226,12 +268,10 @@ def compose(cfg, quotas=None, with_planning=True, terminals=None):
             | {"headroom": quota.headroom(q, now)}
             for a, q in quotas.items()
         },
-        "providers": providers(cfg, quotas, now, tasks.costs(cfg)),
-        "routing": {
-            role: {k: d[k] for k in ("selected", "weight", "strategy", "independent", "reason")}
-            for role, d in tasks.preview(cfg, quotas).items()
-        },
-        "override": tasks.override_get(cfg),
+        "providers": providers(cfg, quotas, now, tasks.costs(cfg, data)),
+        "routing": {role: summary(d) for role, d in routes.items()},
+        "reviews_by_author": review_routes(cfg, quotas, overrides.get("review"), data),
+        "override": overrides,
         "tasks": [
             {
                 k: t.get(k)
@@ -266,7 +306,7 @@ def compose(cfg, quotas=None, with_planning=True, terminals=None):
     }
 
 
-def publish(cfg, state, hub=None, rev=None):
+def publish(cfg, state, hub=None, rev=None, terminals=()):
     path = tasks.runtime(cfg) / "state.json"
     tasks.write_json(path, state)
     hc.doc_put_once(f"orch-{state['project']}"[:32], state)
@@ -274,6 +314,12 @@ def publish(cfg, state, hub=None, rev=None):
         labels = {
             "orch.hub": state["project"],
             "orch.state": str(path),
+            # WSL foreground cwd may omit the drive prefix. The launch cwd is canonical.
+            "orch.panes": " ".join(
+                t["address"] for t in terminals
+                if t.get("state") == "live" and t.get("address") and t["address"] != hub
+                and t.get("cwd") and Path(t["cwd"]).is_relative_to(cfg["root"])
+            ),
             "orch.rev": str(rev or int(state["updated_at"])),
         }
         for a, q in state["quotas"].items():

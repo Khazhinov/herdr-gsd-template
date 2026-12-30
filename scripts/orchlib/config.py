@@ -89,6 +89,10 @@ def validate(cfg):
             raise ConfigError(f"routing.roles.{role}: unknown role")
         if pol.get("strategy", "ordered") not in STRATEGIES:
             raise ConfigError(f"routing.roles.{role}.strategy must be one of {sorted(STRATEGIES)}")
+        if "strict_independence" in pol and (
+            role != "review" or not isinstance(pol["strict_independence"], bool)
+        ):
+            raise ConfigError("strict_independence must be a boolean in roles.review")
         for aid in pol.get("chain", []):
             if aid not in agents:
                 raise ConfigError(f"routing.roles.{role}.chain: unknown agent {aid!r}")

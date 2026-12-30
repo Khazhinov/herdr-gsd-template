@@ -18,4 +18,5 @@ python3 ./tests/test_orch.py
 python3 ./tests/test_advice.py
 python3 -m unittest discover -s tests -p test_report_notifications.py
 
+node tests/mission-control.mjs
 echo "template test suite: PASS"
