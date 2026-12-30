@@ -32,11 +32,11 @@
 
 ## Проверенный baseline
 
-Базовые требования проверены **2026-11-02** (Windows 11, Herdr App 0.1.11 и WSL2 Ubuntu 24.04). GSD Core 1.24.0 отдельно проверен **2026-12-01**.
+Базовые требования проверены **2026-11-02** (Windows 11, Herdr App 0.1.11 и WSL2 Ubuntu 24.04). GSD Core 1.26.0 отдельно проверен **2026-12-30**.
 
 | Компонент | Baseline |
 |---|---:|
-| GSD Core | `1.24.0` (pin в bootstrap) |
+| GSD Core | `1.26.0` (pin в bootstrap) |
 | herdr-core `hc` | `>= 0.1.16` |
 | Claude Code | `>= 2.1.316` |
 | Codex CLI | `>= 0.165.0` |

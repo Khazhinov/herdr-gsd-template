@@ -1,0 +1,61 @@
+"""Exercise the installed GSD CLI against a disposable project."""
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+src = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(src / "scripts"))
+from orchlib import state
+
+with tempfile.TemporaryDirectory() as td:
+    root = Path(td)
+    for name in ("scripts", ".orchestration"):
+        shutil.copytree(src / name, root / name, ignore=shutil.ignore_patterns("runtime", "*.local.toml"))
+    (root / ".claude").mkdir()
+    (root / ".claude/gsd-core").symlink_to(src / ".claude/gsd-core")
+    tool = root / ".claude/gsd-core/bin/gsd-tools.cjs"
+    planning = root / ".planning"
+    phase = planning / "phases/01-demo"
+    phase.mkdir(parents=True)
+    (planning / "ROADMAP.md").write_text(
+        "# Roadmap\n## Phases\n- [ ] **Phase 1: Demo** - Show one task\n"
+        "### Phase 1: Demo\n**Goal**: Show one task\n")
+    (phase / "01-01-PLAN.md").write_text("""---
+phase: 01-demo
+plan: 01
+type: execute
+wave: 1
+depends_on: []
+files_modified: [a.txt]
+autonomous: true
+---
+<objective>
+Plan a test
+</objective>
+<tasks>
+<task type="auto">
+<name>First task</name>
+<files>a.txt</files>
+<action>Write a</action>
+<verify>test -f a.txt</verify>
+<done>File exists</done>
+</task>
+</tasks>
+""")
+    target = planning / "config.json"
+    target.write_text('{"workflow":{"custom":true,"cross_runtime_execution":true}}')
+    for owner in ("claude", "codex", "codex"):
+        (root / ".orchestration/routing.local.toml").write_text(f'owner = "{owner}"\n')
+        subprocess.run([sys.executable, "scripts/apply-gsd-policy.py"], cwd=root, check=True)
+        data = json.loads(target.read_text())
+        assert data["runtime"] == owner and data["workflow"]["custom"]
+    for key, value in (("cross_ai_execution", False), ("cross_runtime_execution", False),
+                       ("post_merge_gate", "always")):
+        assert state.gsd_query(root, tool, "config-get", "workflow." + key) == value, key
+    result = state.planning(root)
+    first = result["phases"][0]
+    assert first["goal"] == "Show one task" and first["plans"][0]["tasks"][0]["name"] == "First task", result
+    print("GSD policy and dashboard: PASS")

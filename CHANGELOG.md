@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.15 - 2026-12-30
+
+- Pin GSD Core 1.26.0. Keep Herdr in charge of dispatch and run the GSD post-merge gate after every merge.
+- Preserve the configured owner when applying policy. Reconcile duplicate Codex agent tables after installing both runtimes.
+- Adapt the quota advice from PR #6. At 30% or less in the five-hour window, suggest a better eligible peer on another account. Reject unavailable, stale and exhausted peers. Keep static budgets comparable. Handoff remains manual.
+- Pass tool worker lifetime options through to Agent Kit.
+
 ## 0.2.14 - 2026-12-01
 
 - Notify an idle owner when a worker finishes a turn without a valid report. Group parallel worker notifications and archive a stale report before retrying.

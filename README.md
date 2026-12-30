@@ -32,11 +32,11 @@ The template is not part of these projects and is not affiliated with their deve
 
 ## Verified baseline
 
-The runtime baseline was verified on **2026-11-02** (Windows 11, Herdr App 0.1.11 and WSL2 Ubuntu 24.04). GSD Core 1.24.0 was verified separately on **2026-12-01**.
+The runtime baseline was verified on **2026-11-02** (Windows 11, Herdr App 0.1.11 and WSL2 Ubuntu 24.04). GSD Core 1.26.0 was verified separately on **2026-12-30**.
 
 | Component | Baseline |
 |---|---:|
-| GSD Core | `1.24.0` (pinned in bootstrap) |
+| GSD Core | `1.26.0` (pinned in bootstrap) |
 | herdr-core `hc` | `>= 0.1.16` |
 | Claude Code | `>= 2.1.316` |
 | Codex CLI | `>= 0.165.0` |

@@ -42,7 +42,7 @@ def stopped_at(root):
 
 def gsd_query(root, tool, *args):
     p = subprocess.run(
-        ["node", tool, "query", *args], cwd=root, capture_output=True, text=True, timeout=30
+        ["node", tool, "query", *args], check=True, cwd=root, capture_output=True, text=True, timeout=30
     )
     out = p.stdout.strip()
     # Payloads over 50 KB spill to a temp file: "@file:<path>".
@@ -60,7 +60,7 @@ def planning(root):
         return {"available": False, "reason": "GSD not installed in this project"}
     try:
         data = gsd_query(root, tool, "planning", "inspect")
-    except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError) as e:
+    except (OSError, subprocess.SubprocessError, json.JSONDecodeError) as e:
         return {"available": False, "reason": f"planning.inspect unavailable: {e}"}
     if data.get("schema_version") != 1:
         return {
@@ -69,7 +69,7 @@ def planning(root):
         }
     try:
         roadmap = gsd_query(root, tool, "roadmap", "analyze")
-    except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError):
+    except (OSError, subprocess.SubprocessError, json.JSONDecodeError):
         roadmap = {}
     return {"available": True, "stopped_at": stopped_at(root), **summarize(data, roadmap)}
 

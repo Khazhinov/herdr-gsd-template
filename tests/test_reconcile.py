@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import tomllib
 import json, shutil, subprocess, tempfile
 from pathlib import Path
 
@@ -67,5 +68,15 @@ with tempfile.TemporaryDirectory() as td:
     assert q.returncode == 0 and "managed by the GSD installer" in q.stdout, q
     assert (root / ".codex/config.toml").read_text().startswith(gsd)
     assert "daemon_auto_start = false" in (root / ".codex/config.toml").read_text()
+
+    # A local Codex installation appends another agents table to the starter.
+    target = root / ".codex/config.toml"
+    target.write_text((source / ".codex/config.toml").read_text() + "\n" + gsd)
+    for _ in range(2):
+        subprocess.run([str(root / "scripts/reconcile-runtime-config.py")], cwd=root, check=True)
+    result = tomllib.loads(target.read_text())
+    assert result["agents"] == {"max_threads": 2}
+    assert result["features"]["multi_agent_v2"]["enabled"] is False
+    assert result["features"]["hooks"] is True
 
 print("reconcile test: PASS")

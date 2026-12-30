@@ -45,5 +45,13 @@ jobs:
       - name: Overlay keys accepted by pinned GSD
         run: python3 tests/test_gsd_keys.py
 
+      - name: Check policy, dashboard and Codex reconciliation
+        run: |
+          python3 tests/gsd_runtime.py
+          source .orchestration/versions.env
+          npx --yes "@opengsd/gsd-core@$GSD_VERSION" --codex --local
+          ./scripts/reconcile-runtime-config.py
+          ./scripts/reconcile-runtime-config.py
+
       - name: Validate resulting repository
         run: ./scripts/self-check.sh --offline

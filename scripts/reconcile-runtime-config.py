@@ -61,12 +61,20 @@ if not codex.exists() or not codex.read_text().strip():
     codex.write_text(managed + "\n")
 else:
     text = codex.read_text()
-    if (begin not in text or end not in text) and "managed by gsd-core installer" in text:
+    installer = re.search(r"(?m)^# GSD Agent Configuration .*managed by gsd-core installer.*$",
+                          text)
+    if installer and re.search(r"(?m)^\[agents\]\s*$", text[installer.end():]):
+        # GSD can append its own [agents] after the starter block. Keep the
+        # feature guard and leave the installer's table and user settings alone.
+        if begin in text and end in text:
+            guard = managed[managed.index("[features.multi_agent_v2]"):]
+            updated = re.sub(re.escape(begin) + r".*?" + re.escape(end),
+                             lambda _: begin + "\n" + guard, text, flags=re.S)
+            tomllib.loads(updated)
+            codex.write_text(updated)
         # GSD is installed for Codex too (an owner-capable Codex). The GSD
         # installer owns [agents]; the worker contract forbids fan-out instead.
-        print(
-            "note: .codex/config.toml is managed by the GSD installer; worker fan-out block skipped"
-        )
+        print("note: [agents] managed by the GSD installer")
     elif begin not in text or end not in text:
         print(
             "Codex config exists but the starter marker block is missing.\n"

@@ -4,7 +4,7 @@
 
 Versions checked on 2026-11-24. The template's supported minimums and GSD pin are in [versions.env](../.orchestration/versions.env).
 
-| Component | Current upstream versions |
+| Component | Earlier upstream snapshot (2026-11-24) |
 | --- | --- |
 | Open GSD Core | [1.23.0](https://github.com/open-gsd/gsd-core/releases/tag/v1.23.0) |
 | Herdr | [Core 0.1.22](https://releases.herdr.dev/core/latest.json), [App 0.1.17](https://releases.herdr.dev/app/latest.json) |
@@ -19,9 +19,9 @@ Versions checked on 2026-11-24. The template's supported minimums and GSD pin ar
 
 Bootstrap installs `@opengsd/gsd-core` with `--claude --local`. Run `./scripts/version-check.py --strict` in the shell that will launch the coordinator and dashboard. Both use Node from that shell's PATH. Use Node.js 24 LTS and npm 10 or newer. GSD generates `.claude/settings.local.json` with local executable paths. Keep it out of version control.
 
-GSD Core 1.19.0 and 1.23.0 passed isolated installs. An in-place upgrade to 1.23.0 passed, all 26 overlay keys were accepted, and a dashboard fixture returned the expected planning, roadmap and stopped-state data. The template remains pinned to 1.19.0 pending an interactive upgrade check.
+GSD Core 1.26.0 (2026-12-30). Checks cover an upgrade from 1.24.0, all 28 overlay keys, effective CLI values, roadmap and task data. Run `./scripts/reconcile-runtime-config.py` after installing for Claude and again after adding Codex. It keeps one Codex agents table, hooks and the worker fan-out guard. Then run `./scripts/apply-gsd-policy.py` if a GSD project exists. It reads the current owner's `gsd_runtime`, including local overrides. Save custom policy overrides before reapplying.
 
-GSD 1.23.0 can run opted-in plans in another runtime using GSD-managed worktrees. Before changing the pin, resume a disposable existing project, dispatch a worker through the template, and check worktree ownership, hook execution, dashboard updates and report collection. Exercise GSD's optional runtime routing separately so the two dispatch paths can be tested independently. [GSD 1.23.0 changes](https://github.com/open-gsd/gsd-core/releases/tag/v1.23.0)
+Herdr handles dispatch. Both GSD paths (`cross_ai_execution` and `cross_runtime_execution`) default to off. Do not enable them for the same plans. On [GSD 1.26.0](https://github.com/open-gsd/gsd-core/releases/tag/v1.26.0) we set `post_merge_gate = always` to keep checks after each GSD merge. Herdr worktrees still require project checks and report collection. Owner handoff is tested with fake hc. Verify resume at a task boundary before rolling out to an active project.
 
 ## Herdr and other workers
 
