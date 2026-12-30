@@ -26,8 +26,9 @@
 # The owner uses the Gemini pool. Keep its account out of worker chains.
 [agents.antigravity]
 gsd_runtime = "antigravity"
-display = "agy(gemini)"
-icon = "✦"
+runtime_label = "agy"
+model_label = "gemini"
+strength = "high"
 command = ["agy", "--prompt-interactive"]
 prompt = "arg"
 capabilities = ["owner"]
@@ -39,8 +40,9 @@ max_parallel = 1
 # Third-party Antigravity Opus researcher: draws on the separate 3P quota pool.
 [agents.antigravity-opus]
 gsd_runtime = "antigravity"
-display = "agy(opus 5.5 medium)"
-icon = "◈"
+runtime_label = "agy"
+model_label = "opus 5.5"
+strength = "medium"
 command = ["agy", "--model", "claude-opus-5-5-medium", "--prompt-interactive"]
 prompt = "arg"
 capabilities = ["research", "review"]
@@ -51,8 +53,7 @@ max_parallel = 1
 
 [agents.claude]
 gsd_runtime = "claude"
-display = "claude"
-icon = "◆"
+runtime_label = "claude"
 command = ["claude"]
 prompt = "arg"
 compact_command = "/compact"
@@ -65,8 +66,7 @@ max_parallel = 2
 
 [agents.codex]
 gsd_runtime = "codex"
-display = "codex"
-icon = "⚙"
+runtime_label = "codex"
 # --no-daemon is mandatory under herdr-core: without it Codex executes
 # commands in its shared daemon, outside the hc terminal.
 command = ["codex", "--no-daemon"]

@@ -20,9 +20,7 @@ const PROVIDERS = { antigravity: "Gemini", "antigravity-3p": "Antigravity 3P", c
 const agentLabel = (s, aid) => {
   if (!aid) return "none";
   const meta = s && s.agents && s.agents[aid];
-  if (!meta) return aid;
-  const name = meta.display || aid;
-  return meta.icon ? `${meta.icon} ${name}` : name;
+  return (meta && meta.display) || aid;
 };
 
 // ---------------------------------------------------------------- helpers

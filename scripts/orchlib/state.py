@@ -222,6 +222,31 @@ def review_routes(cfg, quotas, override, data):
     }
 
 
+STRENGTH_ICONS = {"low": "◔", "medium": "◑", "high": "◕", "xhigh": "●", "max": "●"}
+
+
+def _agent_meta(aid, a):
+    strength = a.get("strength") or ""
+    icon = a.get("strength_icon") or STRENGTH_ICONS.get(strength, "")
+    runtime = a.get("runtime_label") or aid
+    model = a.get("model_label") or ""
+    if a.get("display"):
+        display = a["display"]
+    elif model or icon:
+        inner = " ".join(part for part in (model, icon) if part)
+        display = f"{runtime}({inner})"
+    else:
+        display = runtime
+    return {
+        "display": display,
+        "runtime": runtime,
+        "model": model,
+        "strength": strength,
+        "strength_icon": icon,
+        "quota": a.get("quota", "none"),
+    }
+
+
 def compose(cfg, quotas=None, with_planning=True, terminals=None):
     quotas = quotas or quota.all_quotas(cfg)
     now = time.time()
@@ -250,14 +275,7 @@ def compose(cfg, quotas=None, with_planning=True, terminals=None):
         "project": project_name(cfg),
         "root": str(cfg["root"]),
         "owner": cfg["routing"]["owner"],
-        "agents": {
-            aid: {
-                "display": a.get("display") or aid,
-                "icon": a.get("icon") or "",
-                "quota": a.get("quota", "none"),
-            }
-            for aid, a in cfg["agents"].items()
-        },
+        "agents": {aid: _agent_meta(aid, a) for aid, a in cfg["agents"].items()},
         "updated_at": now,
         "quotas": {
             a: {

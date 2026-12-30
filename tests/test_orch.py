@@ -595,8 +595,9 @@ class Lifecycle(unittest.TestCase):
         self.assertEqual(sorted(s["providers"]), ["antigravity", "antigravity-3p", "claude", "codex"])
         self.assertEqual(s["providers"]["codex"]["agents"], ["codex"])
         self.assertEqual(s["providers"]["antigravity-3p"]["agents"], ["antigravity-opus"])
-        self.assertEqual(s["agents"]["antigravity-opus"]["display"], "agy(opus 5.5 medium)")
-        self.assertEqual(s["agents"]["antigravity-opus"]["icon"], "◈")
+        self.assertEqual(s["agents"]["antigravity-opus"]["display"], "agy(opus 5.5 ◑)")
+        self.assertEqual(s["agents"]["antigravity-opus"]["strength"], "medium")
+        self.assertEqual(s["agents"]["antigravity-opus"]["strength_icon"], "◑")
 
     def test_account_ledger_serializes_concurrent_admission(self):
         c = config.load(self.repo)
