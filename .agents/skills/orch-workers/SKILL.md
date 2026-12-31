@@ -149,8 +149,9 @@ the owner session.
 - For long MCP work with Kit 0.2.0+, use `orch tool-ask MODULE "request" --async`,
   then `orch tool-wait MODULE ID --timeout 1800` or `orch tool-result MODULE ID`.
   Continue a timed-out request by ID. Never resend while delivery is uncertain.
-- Service repository: the `call` line in `.agent-tools/<module>.md`; long tasks with `--async`, then
-  one blocking `wait` (inside herdr a watcher child terminal notes you when it ends).
+- Use `orch tool-call MODULE FUNCTION --arg NAME=VALUE` for services. Repeat `--arg` as needed.
+  Check the service card for parameters, profiles and authority. Use `--async` and `tool-wait`
+  for long requests. Only use `--write` for the specific external change authorized by the user.
 - With automatic Kit cleanup, add `--keep-open` only for intermediate turns on the same module
   and profile. Omit it for the final call. If no follow-up is needed, check `orch tool-status <module>`
   then `orch tool-stop <module>` for your own idle worker. Use the same `--profile` on both.

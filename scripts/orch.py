@@ -14,6 +14,7 @@ worktree create|merge|remove|path ID
 statusline-tap -- CMD...          Claude statusline wrapper that records rate limits
 gsd-cross-ai                      GSD workflow.cross_ai_command bridge (stdin -> SUMMARY)
 tools | tools-link MODULE... | tool-ask MODULE REQUEST [--keep-open]   MCP registry (herdr-agent-kit hub)
+tool-call MODULE FUNCTION [--arg NAME=VALUE]...   invoke an Agent Kit service
 tool-status | tool-stop MODULE [--profile P]   inspect or close a retained Kit worker
 advice                            compact/clear, owner handoff, template update hints
 owner set AGENT [--launch] [--space caller|project]   hand the owner role to another agent
@@ -23,6 +24,7 @@ import argparse
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 import threading
@@ -264,7 +266,7 @@ def hub_dir(cfg):
     return Path(os.path.expanduser(d)) if d else None
 
 
-def cmd_tools(cfg, a, ask=False, link=False):
+def cmd_tools(cfg, a, link=False):
     h = hub_dir(cfg)
     if not h or not (h / "tool_ask.py").exists():
         raise SystemExit(
@@ -282,8 +284,19 @@ def cmd_tools(cfg, a, ask=False, link=False):
         args += [a.cmd.removeprefix("tool-"), a.module, a.task]
         if getattr(a, "timeout", None):
             args += ["--timeout", str(a.timeout)]
-    elif ask:
-        args += ["ask", a.module, a.request, *(["--write"] if a.write else []), "--timeout", str(a.timeout)]
+    elif a.cmd in ("tool-ask", "tool-call"):
+        if a.cmd == "tool-call":
+            args += ["call", a.module, a.function]
+            for pair in a.arg:
+                args += ["--arg", pair]
+            if a.profile:
+                args += ["--profile", a.profile]
+        else:
+            args += ["ask", a.module, a.request]
+        if a.write:
+            args.append("--write")
+        if a.timeout is not None:
+            args += ["--timeout", str(a.timeout)]
         if a.async_:
             args.append("--async")
         if a.keep_open:
@@ -455,6 +468,7 @@ def cmd_watch(cfg, a):
     quotas = None
     planning_dir = cfg["root"] / ".planning"
     plan_mtime = None
+    retry = False
     while True:
         # Events wake the loop at once; otherwise wake for the next quota refresh.
         changed = dirty.wait(
@@ -462,11 +476,23 @@ def cmd_watch(cfg, a):
         )
         dirty.clear()
         # Without the event stream every wake may hide a change.
-        changed = changed or rpc is None
+        changed = changed or rpc is None or retry
         now = time.time()
-        if a.hub and not (cfg["root"] / ".orchestration").is_dir():
-            print("project folder is gone; hub exits", file=sys.stderr)
-            return 0
+        if a.hub:
+            # Python 3.14+ is_dir() also returns False on I/O errors.
+            try:
+                present = stat.S_ISDIR((cfg["root"] / ".orchestration").stat().st_mode)
+            except (FileNotFoundError, NotADirectoryError):
+                present = False
+            except OSError as e:
+                if not retry:
+                    print(f"project folder check failed, will retry: {e}", file=sys.stderr)
+                retry = True  # Preserve the event without waking the loop immediately.
+                continue
+            retry = False
+            if not present:
+                print("project folder is gone; hub exits", file=sys.stderr)
+                return 0
         if idle_exit and now - busy_at >= 60:
             try:
                 if project_busy(hc.ls(), cfg["root"], hub, hc.active_workers(tasks.all_tasks(cfg))):
@@ -764,13 +790,19 @@ def main(argv=None):
         s.add_argument("task")
         if cmd == "tool-wait":
             s.add_argument("--timeout", type=int)
-    s = p("tool-ask")
-    s.add_argument("--async", dest="async_", action="store_true")
-    s.add_argument("--keep-open", action="store_true", help="retain the Kit worker for a follow-up")
-    s.add_argument("module")
-    s.add_argument("request")
-    s.add_argument("--write", action="store_true")
-    s.add_argument("--timeout", type=int, default=300)
+    for cmd in ("tool-ask", "tool-call"):
+        s = p(cmd)
+        s.add_argument("--async", dest="async_", action="store_true")
+        s.add_argument("--keep-open", action="store_true", help="retain the Kit worker for a follow-up")
+        s.add_argument("module")
+        if cmd == "tool-call":
+            s.add_argument("function")
+            s.add_argument("--arg", action="append", default=[], metavar="NAME=VALUE")
+            s.add_argument("--profile")
+        else:
+            s.add_argument("request")
+        s.add_argument("--write", action="store_true")
+        s.add_argument("--timeout", type=int, default=300 if cmd == "tool-ask" else None)
 
     p("advice")
     s = p("owner")
@@ -792,10 +824,8 @@ def main(argv=None):
     except config.ConfigError as e:
         print(f"config error: {e}", file=sys.stderr)
         return 2
-    if a.cmd in ("tools", "tool-status", "tool-stop", "tool-wait", "tool-result"):
+    if a.cmd in ("tools", "tool-status", "tool-stop", "tool-wait", "tool-result", "tool-ask", "tool-call"):
         return cmd_tools(cfg, a)
-    if a.cmd == "tool-ask":
-        return cmd_tools(cfg, a, ask=True)
     if a.cmd == "tools-link":
         return cmd_tools(cfg, a, link=True)
     try:

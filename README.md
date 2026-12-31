@@ -355,7 +355,9 @@ checking overlay keys against the GSD schema manifest.
 
 [herdr-agent-kit](https://github.com/Khazhinov/herdr-agent-kit) (formerly herdr-tool-agents) - machine registry of MCP folders
 and service repositories with visible worker agents, reusable from any project:
-`orch.py tools`, `orch.py tools-link`, `orch.py tool-ask`; service functions through `tool_ask.py call`.
+`orch.py tools`, `orch.py tools-link`, `orch.py tool-ask`; call services with
+`orch.py tool-call MODULE FUNCTION --arg NAME=VALUE`. Repeat `--arg` for each parameter.
+Use `--async` and `tool-wait` for longer calls. The service sets the default timeout.
 With a Kit version supporting automatic cleanup, use `orch.py tool-ask --keep-open` for intermediate
 requests only. The final call closes the worker.
 

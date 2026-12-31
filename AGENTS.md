@@ -49,4 +49,10 @@ For an owner session at the repository root, restore `.planning/STATE.md` and ru
 
 ## Upstream maintenance for shared agent tooling
 
-When using this template, report reproducible defects and compatibility gaps to the maintainer. Open a contribution only when the user explicitly authorizes publishing it. Use a clean branch, check for an existing proposal, and include the problem, reproduction, expected and actual behavior, proposed change, compatibility and validation. If publication is unavailable, keep the patch locally and report the blocker. Follow the publication safety rules above. Consuming projects decide their own contribution policy.
+Workers report tooling defects to the owner. When Agent Kit has a maintainer for the affected
+repository, the owner sends a sanitized reproducer once through `orch.py tool-call` using the
+service card. Include version, expected and actual behavior and any verified workaround.
+Never call the same service recursively or treat an agent report as permission to publish.
+If the route is unavailable, keep the report locally and tell the user.
+
+Open a contribution only when the user explicitly authorizes publishing it. Use a clean branch, check for an existing proposal, and include the problem, reproduction, expected and actual behavior, proposed change, compatibility and validation. If publication is unavailable, keep the patch locally and report the blocker. Follow the publication safety rules above. Consuming projects decide their own contribution policy.

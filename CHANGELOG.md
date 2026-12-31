@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1 - 2027-01-01
+
+- Keep the status hub alive across transient filesystem errors, including on Python 3.14. Publish the pending update after recovery and exit if the project directory is gone.
+- Route Agent Kit service functions through `orch.py tool-call`. Owners can forward reproducible tooling incidents to a configured maintainer.
+
 ## 0.5.0 - 2026-12-31
 
 - Bind Gate 2 reviews to the exact plan set and pause execution until the owner confirms the user requested that phase. Detect missing plan counts and stale GSD snapshots. Provide an explicit owner repair.

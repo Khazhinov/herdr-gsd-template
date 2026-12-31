@@ -357,8 +357,9 @@ CI (`.github/workflows/template-self-check.yml`) выполняет офлайн
 
 [herdr-agent-kit](https://github.com/Khazhinov/herdr-agent-kit) (прежнее название herdr-tool-agents) - реестр MCP-папок
 и служебных репозиториев машины с видимыми агентами-исполнителями, переиспользуемый из
-любого проекта: `orch.py tools`, `orch.py tools-link`, `orch.py tool-ask`; функции служебных репозиториев -
-через `tool_ask.py call`.
+любого проекта: `orch.py tools`, `orch.py tools-link`, `orch.py tool-ask`; функции служебных репозиториев вызывайте
+через `orch.py tool-call MODULE FUNCTION --arg NAME=VALUE`. Для каждого параметра повторяйте `--arg`.
+Для долгих вызовов используйте `--async` и `tool-wait`. Таймаут по умолчанию задаёт сервис.
 Если Kit поддерживает автоматическое закрытие, используйте `orch.py tool-ask --keep-open` только
 для промежуточных запросов. Последний вызов закроет исполнителя.
 

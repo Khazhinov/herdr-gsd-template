@@ -525,6 +525,12 @@ class Lifecycle(unittest.TestCase):
             self.assertEqual(config.load(self.repo)["routing"]["tools"]["hub"], str(kit))
             self.run_orch("tool-ask", "example", "request", "--async")
             self.assertIn("--async", call.call_args.args[0])
+            args = ["example", "incident", "--arg", "repo=example", "--arg", "report=a = b"]
+            self.run_orch("tool-call", *args)
+            self.assertEqual(call.call_args.args[0][2:], ["call", *args])
+            flags = ["--profile", "review", "--write", "--timeout", "900", "--async", "--keep-open"]
+            self.run_orch("tool-call", *args, *flags)
+            self.assertEqual(call.call_args.args[0][2:], ["call", *args, *flags])
             self.run_orch("tool-wait", "example", "id", "--timeout", "600")
             self.assertEqual(call.call_args.args[0][-5:], ["wait", "example", "id", "--timeout", "600"])
 
@@ -858,6 +864,32 @@ class Planning(unittest.TestCase):
 
 
 class Hub(unittest.TestCase):
+    def test_watch_retries_io_error_and_publishes_after_recovery(self):
+        import errno
+        import orch
+        from types import SimpleNamespace
+
+        args = SimpleNamespace(hub=True, interval=60, quiet=True, once=False)
+        folder = SRC / ".orchestration"
+        gone = FileNotFoundError(errno.ENOENT, "gone")
+        for outcome, publishes in [(folder.stat(), 2), (gone, 1),
+                                   (NotADirectoryError(errno.ENOTDIR, "gone"), 1), (Path(__file__).stat(), 1)]:
+            # Warm the caches, lose an event to EIO, then recover without another event.
+            probes = [folder.stat(), OSError(errno.EIO, "I/O error"), outcome]
+            if publishes == 2:
+                probes.append(gone)
+            with (self.subTest(outcome=outcome), mock.patch.object(hc, "RPC"),
+                  mock.patch.object(threading.Event, "wait", side_effect=[True, True, False, False]),
+                  mock.patch.object(orch, "state") as snapshot, mock.patch.object(orch, "advice"),
+                  mock.patch.object(orch, "tasks"), mock.patch.object(hc, "ls", return_value=[]),
+                  mock.patch.object(quota, "all_quotas", return_value={}),
+                  mock.patch.object(Path, "rglob", return_value=[]),
+                  mock.patch("os.stat", side_effect=probes) as probe):
+                snapshot.compose.return_value = {"tasks": []}
+                self.assertEqual(orch.cmd_watch({"root": SRC, "routing": {}}, args), 0)
+                self.assertEqual(probe.call_count, len(probes))
+                self.assertEqual(snapshot.publish.call_count, publishes)
+
     def test_wsl_launch_panes_and_project_tools(self):
         c = cfg()
         root = "/mnt/" + "x/work/app"
