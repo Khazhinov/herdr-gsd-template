@@ -9,7 +9,7 @@
 #   capabilities   roles it may take: owner, plan, execute, review, research, debug
 #   compact_command, clear_command   the runtime commands quoted by `orch.py advice`
 #   cost_tier      cheap < standard < premium
-#   quota          probe id in scripts/orchlib/quota.py (antigravity, codex, claude, static, none);
+#   quota          probe id in scripts/orchlib/quota.py (antigravity, antigravity-3p, codex, claude, static, none);
 #                  agents with the same probe share one reading (model variants
 #                  of one account)
 #   quota_windows  optional: only these windows ("5h", "7d") gate routing; the
@@ -17,6 +17,9 @@
 #   quota_static   for quota = "static": {remaining_percent = N, resets_at = unix}
 #   stability      supported | candidate | experimental; routing.toml decides
 #                  which levels may be chosen automatically
+#   require_known_quota  skip this agent even for light tasks if its reading is unknown
+#   runtime_label, model_label, strength, strength_icon  optional badge fields
+#   display        optional full badge text, overrides generated labels
 #   max_parallel   live workers of this agent at once
 #
 # Projects override fields in .orchestration/agents.local.toml (git-ignored)
@@ -28,7 +31,6 @@
 gsd_runtime = "antigravity"
 runtime_label = "agy"
 model_label = "gemini"
-strength = "high"
 command = ["agy", "--prompt-interactive"]
 prompt = "arg"
 capabilities = ["owner"]
@@ -48,6 +50,7 @@ prompt = "arg"
 capabilities = ["research", "review"]
 cost_tier = "premium"
 quota = "antigravity-3p"
+require_known_quota = true
 stability = "supported"
 max_parallel = 1
 

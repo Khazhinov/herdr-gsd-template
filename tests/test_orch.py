@@ -245,6 +245,65 @@ class Quotas(unittest.TestCase):
             snap.write_text(json.dumps({"observed_at": NOW, "rate_limits": None}))
             self.assertFalse(quota.probe_claude(NOW, 1800, snapshot=snap)["available"])
 
+    def test_antigravity_pools_share_snapshot_and_fail_separately(self):
+        c = cfg()
+        opus = "antigravity-opus"
+        c["agents"] = {k: c["agents"][k] for k in ("antigravity", opus)}
+        reset = "2099-01-01T00:00:00Z"
+        groups = [
+            {"name": "Gemini Models", "buckets": [
+                {"window": "5h", "remaining_fraction": .4, "reset_time": reset},
+                {"window": "weekly", "remaining_fraction": .5, "reset_time": reset}]},
+            {"name": "Claude and GPT models", "buckets": [
+                {"window": "5h", "remaining_fraction": 1},
+                {"window": "weekly", "remaining_fraction": .97, "reset_time": reset}]},
+        ]
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(quota, "CACHE_DIR", Path(tmp)), \
+                mock.patch.object(quota, "QUOTA_CACHE", Path(tmp) / "q.json"), \
+                mock.patch.object(quota.subprocess, "run") as run:
+            def read():
+                run.return_value.stdout = json.dumps({"command": {"data": {"groups": groups}}})
+                run.reset_mock()
+                result = quota.all_quotas(c, refresh=True)
+                run.assert_called_once()
+                return result
+
+            both = read()
+            self.assertEqual(both["antigravity"]["effective_remaining_percent"], 40)
+            self.assertEqual(both[opus]["effective_remaining_percent"], 97)
+            self.assertIsNone(both[opus]["windows"][0]["resets_at"])
+            self.assertEqual(set(state.providers(c, both, NOW)), {"antigravity", "antigravity-3p"})
+            groups[1]["buckets"][0]["remaining_fraction"] = .8
+            partial = read()
+            self.assertTrue(partial["antigravity"]["available"])
+            self.assertFalse(partial[opus]["available"])
+            run.side_effect = FileNotFoundError()
+            self.assertFalse(any(v["available"] for v in read().values()))
+
+    def test_opus_research_fallback_requires_its_own_quota(self):
+        c = cfg()
+        opus = "antigravity-opus"
+        quotas = {"codex": q("codex", 80), opus: q(opus, 90)}
+
+        def choose():
+            return route.decide(c, "research", quotas, installed={a: True for a in quotas}, now=NOW)["selected"]
+
+        self.assertEqual(choose(), "codex")
+        quotas["codex"] = q("codex", 0)
+        self.assertEqual(choose(), opus)
+        for reading in (quota.unknown(opus, "missing"), q(opus, 0), q(opus, 90, stale=True)):
+            quotas[opus] = reading
+            self.assertIsNone(choose())
+
+    def test_badge_overrides(self):
+        labels = dict(runtime_label="agy", model_label="neon 4", strength="max")
+        self.assertEqual(state._agent_meta("a", labels)["display"], "agy(neon 4 ●)")
+        self.assertEqual(state._agent_meta("a", dict(labels, display="custom"))["display"], "custom")
+        c = cfg()
+        c["agents"]["codex"]["model_label"] = []
+        with self.assertRaises(config.ConfigError):
+            config.validate(c)
+
     def test_variants_share_one_reading_and_gate_on_chosen_windows(self):
         c = cfg()
         c["agents"]["codex-exec"] = dict(c["agents"]["codex"], quota_windows=["5h"])
@@ -353,6 +412,7 @@ class Lifecycle(unittest.TestCase):
         self.repo = Path(self.td) / "proj"
         shutil.copytree(SRC, self.repo, ignore=shutil.ignore_patterns(".git", "runtime", "worktrees", "__pycache__", "docs"))
         (self.repo / ".orchestration/agents.local.toml").write_text(
+            '[agents.antigravity-opus]\nquota = "static"\nquota_static = {remaining_percent = 80}\n'
             '[agents.antigravity]\nquota = "static"\nquota_static = {remaining_percent = 80}\n'
             '[agents.codex]\nquota = "static"\nquota_static = {remaining_percent = 80}\n'
             '[agents.claude]\nquota = "static"\nquota_static = {remaining_percent = 90}\n')
@@ -464,6 +524,7 @@ class Lifecycle(unittest.TestCase):
         t = json.loads(out)
         self.assertEqual(t["quota_start"], 80)
         (self.repo / ".orchestration/agents.local.toml").write_text(
+            '[agents.antigravity-opus]\nquota = "static"\nquota_static = {remaining_percent = 80}\n'
             '[agents.antigravity]\nquota = "static"\nquota_static = {remaining_percent = 80}\n'
             '[agents.codex]\nquota = "static"\nquota_static = {remaining_percent = 62}\n'
             '[agents.claude]\nquota = "static"\nquota_static = {remaining_percent = 90}\n')
@@ -559,6 +620,7 @@ class Lifecycle(unittest.TestCase):
 
     def test_demanded_agent_must_be_eligible(self):
         (self.repo / ".orchestration/agents.local.toml").write_text(
+            '[agents.antigravity-opus]\nquota = "static"\nquota_static = {remaining_percent = 80}\n'
             '[agents.antigravity]\nquota = "static"\nquota_static = {remaining_percent = 80}\n'
             '[agents.codex]\nquota = "static"\nquota_static = {remaining_percent = 5}\n'
             '[agents.claude]\nquota = "static"\nquota_static = {remaining_percent = 90}\n')
@@ -592,9 +654,9 @@ class Lifecycle(unittest.TestCase):
         self.assertEqual(s["tasks"][0]["id"], "s1")
         self.assertEqual(s["tasks"][0]["live"]["state"], "live")
         # Limits are shown per agent environment / quota pool, keeping Gemini and 3P separate.
-        self.assertEqual(sorted(s["providers"]), ["antigravity", "antigravity-3p", "claude", "codex"])
+        self.assertEqual(sorted(s["providers"]), ["antigravity", "antigravity-opus", "claude", "codex"])
         self.assertEqual(s["providers"]["codex"]["agents"], ["codex"])
-        self.assertEqual(s["providers"]["antigravity-3p"]["agents"], ["antigravity-opus"])
+        self.assertEqual(s["providers"]["antigravity-opus"]["agents"], ["antigravity-opus"])
         self.assertEqual(s["agents"]["antigravity-opus"]["display"], "agy(opus 5.5 ◑)")
         self.assertEqual(s["agents"]["antigravity-opus"]["strength"], "medium")
         self.assertEqual(s["agents"]["antigravity-opus"]["strength_icon"], "◑")
@@ -841,52 +903,6 @@ class ShellChecks(unittest.TestCase):
                                capture_output=True, text=True)
             self.assertEqual(p.returncode, 0, p.stderr)
             self.assertTrue((wt / "scripts/orch.py").exists())
-
-
-    def test_antigravity_3p_probe_and_research_route(self):
-        from types import SimpleNamespace
-        from unittest import mock
-
-        now = 1_800_000_000.0
-        payload = json.dumps({
-            "command": {
-                "data": {
-                    "groups": [
-                        {
-                            "name": "Gemini Models",
-                            "buckets": [
-                                {"window": "5h", "remaining_fraction": 0.4, "reset_time": "2027-01-20T00:00:00Z"},
-                                {"window": "weekly", "remaining_fraction": 0.5, "reset_time": "2027-01-25T00:00:00Z"},
-                            ],
-                        },
-                        {
-                            "name": "Claude and GPT models",
-                            "buckets": [
-                                {"window": "5h", "remaining_fraction": 1},
-                                {"window": "weekly", "remaining_fraction": 0.97, "reset_time": "2027-01-25T00:00:00Z"},
-                            ],
-                        },
-                    ]
-                }
-            }
-        })
-        fake = SimpleNamespace(stdout=payload)
-        with mock.patch("orchlib.quota.subprocess.run", return_value=fake):
-            q_gem = quota.probe_antigravity(now, 1800)
-            q_3p = quota.probe_antigravity_3p(now, 1800)
-        self.assertTrue(q_gem["available"])
-        self.assertEqual(q_gem["effective_remaining_percent"], 40.0)
-        self.assertTrue(q_3p["available"])
-        self.assertEqual(q_3p["effective_remaining_percent"], 97.0)
-        self.assertEqual(
-            {w["name"]: (w["remaining_percent"], w["resets_at"]) for w in q_3p["windows"]}["5h"],
-            (100.0, None),
-        )
-        c = config.load(SRC)
-        quotas = {"antigravity": q_gem, "antigravity-opus": q_3p, "codex": q_gem}
-        d = route.decide(c, "research", quotas, installed={"antigravity-opus": True, "codex": True}, now=now)
-        self.assertEqual(d["selected"], "antigravity-opus")
-        self.assertNotEqual(quota.account(c, "antigravity"), quota.account(c, "antigravity-opus"))
 
 
 if __name__ == "__main__":

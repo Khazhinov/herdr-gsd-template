@@ -103,7 +103,7 @@ Human ── Herdr App (Windows/macOS/Linux) ── Mission Control (mod + layou
                     │
    Owner (agy) ─────┤ scripts/orch.py: route / dispatch / wait / collect
      GSD lifecycle  │      │
-     .planning/     │      ├─ quotas: Gemini CLI, Codex RPC, Claude statusline, static, unknown
+     .planning/     │      ├─ quotas: Gemini + 3P, Codex RPC, Claude statusline, static, unknown
                     │      ├─ policy: .orchestration/routing.toml (chains, reserves, independence)
                     │      └─ registry: .orchestration/agents.toml (antigravity, codex, claude, ...)
                     │
@@ -185,11 +185,49 @@ Step-by-step protocol for the owner agent, including GSD checkpoints: [orch-work
 |---|---|---|
 | Codex | `codex app-server` -> `account/rateLimits/read` (5h/7d windows, reset credits) | `official-rpc`; fallback: session logs |
 | Antigravity | `agy usage --json` (Gemini Models, 5h/7d) | `official-cli` |
+| Antigravity 3P | `agy usage --json` (Claude and GPT models, 5h/7d) | `official-cli` |
 | Claude | statusline `rate_limits`, saved by `orch.py statusline-tap` and, when installed, herdr-agent-kit's global wrapper (any session) | `official-statusline`, stale after 30 min |
 | Others | `quota = "static"` with a budget in `agents.local.toml`, or `none` | `configured-static` / `unknown` |
 
 Role strategies: `ordered` (first suitable agent in the chain), `cheapest` (by `cost_tier`),
 `use-or-lose` (the subscription whose quota burns first: remaining percent per hour until the narrowest window resets).
+
+### Optional Opus researcher and agent badges
+
+Codex remains first for research. When Codex is ineligible, the template can use
+`antigravity-opus` via `agy --model claude-opus-5-5-medium`. Check access with `agy models`.
+Remove this entry from the research chain if the model is unavailable or you want to
+disable it. To try Opus first, merge this example into `.orchestration/routing.local.toml`.
+
+```toml
+[roles.research]
+chain = ["antigravity-opus", "codex", "claude"]
+```
+
+One `agy usage --json` snapshot supplies two separate budgets. Gemini belongs to the owner.
+Opus uses the smaller of the five-hour and weekly balances in `Claude and GPT models`.
+This pool is separate from Claude Code, Codex and Flow credits. An unused 100% window
+can lack a reset time. Missing or stale readings skip Opus even for light work
+(`require_known_quota = true`). Run `python3 scripts/orch.py route research` to check selection.
+
+Mission Control displays configured labels. It cannot detect a model change in a live
+terminal. Set the actual model and effort in each CLI. To label them, merge matching
+values into `.orchestration/agents.local.toml`. These examples change only the badges.
+
+```toml
+[agents.antigravity]
+model_label = "neon 4"
+strength = "xhigh"
+
+[agents.codex]
+model_label = "astra 6.3"
+strength = "high"
+```
+
+The examples produce `agy(neon 4 ●)` and `codex(astra 6.3 ◕)`. The Opus entry reads
+`agy(opus 5.5 ◑)`. The symbols represent configured effort (low ◔, medium ◑, high ◕,
+xhigh or max ●). Use `runtime_label` or `strength_icon` to customize a badge, or `display`
+to replace it. Projects using older publishers fall back to agent IDs.
 
 ### Mission Control
 
@@ -224,7 +262,7 @@ change, the App redraws the mod, and worker statuses come straight from OSC 7501
 | Active | running workers: status, agent message, run time; Open, Peek, Stop |
 | Up next | nearest plans not yet started |
 | Plan | the whole milestone plan: ROADMAP phases, waves inside them, plans and tasks, as far as GSD knows them |
-| Limits | quotas per runtime (Gemini, Codex, Claude) per window, with exact reset time in the system format; while herdr-agent-kit's `agent-limits` mod is on screen only the per-task quota cost stays here |
+| Limits | quotas per pool (Gemini, Antigravity 3P, Codex, Claude) per window, with exact reset time in the system format; while herdr-agent-kit's `agent-limits` mod is on screen only the per-task quota cost stays here |
 | Routing | next agent for each role, reason in the tooltip |
 | Recent | latest finished tasks and tool agents |
 

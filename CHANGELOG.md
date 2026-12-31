@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 - 2026-12-31
+
+- Keep Codex first for research and add an Antigravity Opus fallback with its own Claude and GPT quota. Skip it when the reading is missing or stale.
+- Read Gemini and third-party limits in one CLI call. Accept unused full windows without inventing a reset time.
+- Show configured model and effort badges and phase progress in Mission Control. Document the Opus-first preset and local labels.
+
 ## 0.3.1 - 2026-12-30
 
 - Match Mission Control to live WSL panes on the correct machine. Prefer the current directory after a directory change. Explain how to start the publisher in an existing session.

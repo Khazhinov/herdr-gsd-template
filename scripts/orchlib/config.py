@@ -71,6 +71,11 @@ def validate(cfg):
             )
         if a.get("stability") not in STABILITY:
             raise ConfigError(f"{where}.stability must be one of {sorted(STABILITY)}")
+        if not isinstance(a.get("require_known_quota", False), bool):
+            raise ConfigError(f"{where}.require_known_quota must be a boolean")
+        for field in ("display", "runtime_label", "model_label", "strength", "strength_icon"):
+            if field in a and not isinstance(a[field], str):
+                raise ConfigError(f"{where}.{field} must be a string")
         period = (a.get("quota_static") or {}).get("period_minutes")
         if period is not None and (not isinstance(period, (int, float)) or period <= 0):
             raise ConfigError(f"{where}.quota_static.period_minutes must be positive")

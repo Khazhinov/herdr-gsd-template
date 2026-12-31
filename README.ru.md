@@ -102,7 +102,7 @@ Human ── Herdr App (Windows/macOS/Linux) ── Mission Control (мод + р
                     │
    Owner (agy) ─────┤ scripts/orch.py: route / dispatch / wait / collect
      GSD lifecycle  │      │
-     .planning/     │      ├─ квоты: Gemini CLI, Codex RPC, Claude statusline, static, unknown
+     .planning/     │      ├─ квоты: Gemini + 3P, Codex RPC, Claude statusline, static, unknown
                     │      ├─ политика: .orchestration/routing.toml (цепочки, резервы, независимость)
                     │      └─ реестр: .orchestration/agents.toml (antigravity, codex, claude, ...)
                     │
@@ -184,11 +184,50 @@ python3 scripts/orch.py worktree merge 14-01
 |---|---|---|
 | Codex | `codex app-server` -> `account/rateLimits/read` (окна 5ч/7д, кредиты сброса) | `official-rpc`; запасной путь - журналы сессий |
 | Antigravity | `agy usage --json` (Gemini Models, 5h/7d) | `official-cli` |
+| Antigravity 3P | `agy usage --json` (Claude and GPT models, 5h/7d) | `official-cli` |
 | Claude | данные `rate_limits` из statusline, сохраняемые `orch.py statusline-tap` и, если установлена, глобальной обёрткой herdr-agent-kit (любая сессия) | `official-statusline`, устаревает через 30 мин |
 | Прочие | `quota = "static"` с бюджетом в `agents.local.toml` или `none` | `configured-static` / `unknown` |
 
 Стратегии ролей: `ordered` (первый подходящий по цепочке), `cheapest` (по `cost_tier`),
 `use-or-lose` (подписка, чья квота сгорит раньше: остаток в процентах на час до сброса самого узкого окна).
+
+### Исследования через Opus и подписи агентов
+
+Первым исследователем остаётся Codex. Если он недоступен, шаблон может выбрать
+`antigravity-opus` и запустить `agy --model claude-opus-5-5-medium`. Проверьте доступ
+командой `agy models`. Если модель недоступна или не нужна, удалите её из цепочки
+исследований. Для приоритета Opus объедините пример с `.orchestration/routing.local.toml`.
+
+```toml
+[roles.research]
+chain = ["antigravity-opus", "codex", "claude"]
+```
+
+Один вызов `agy usage --json` даёт два отдельных бюджета. Владелец использует Gemini.
+Для Opus берётся меньший остаток за 5 часов и за неделю в группе `Claude and GPT models`.
+Квоты Claude Code, Codex и кредиты Flow считаются отдельно. У неиспользованного окна
+со 100% остатка может отсутствовать время сброса. Без свежих данных Opus пропускается
+даже для лёгких задач (`require_known_quota = true`). Проверить выбор можно командой
+`python3 scripts/orch.py route research`.
+
+Mission Control показывает подписи из настроек. Смену модели в работающем терминале
+панель не отслеживает. Выберите модель и уровень усилий в каждой среде. Соответствующие
+подписи укажите в `.orchestration/agents.local.toml`. Пример меняет только подписи.
+
+```toml
+[agents.antigravity]
+model_label = "neon 4"
+strength = "xhigh"
+
+[agents.codex]
+model_label = "astra 6.3"
+strength = "high"
+```
+
+Примеры дают `agy(neon 4 ●)` и `codex(astra 6.3 ◕)`. Для Opus задано `agy(opus 5.5 ◑)`.
+Символ отражает заданный уровень усилий (low ◔, medium ◑, high ◕, xhigh или max ●).
+Поля `runtime_label` и `strength_icon` меняют имя среды и значок, а `display` заменяет
+всю подпись. Для старых публикаторов сохраняется показ идентификаторов.
 
 ### Mission Control
 
@@ -225,7 +264,7 @@ herdr-agent-kit).
 | Active | работающие воркеры: статус, сообщение агента, время работы; Open, Peek, Stop |
 | Up next | ближайшие незапущенные планы |
 | Plan | весь план вехи: фазы ROADMAP, внутри волны, планы и задачи, насколько GSD их уже знает |
-| Limits | квоты по средам (Gemini, Codex, Claude) по окнам с точным временем сброса в формате системы; пока на экране мод `agent-limits` из herdr-agent-kit, здесь остаётся только расход квоты на задачу |
+| Limits | квоты по группам (Gemini, Antigravity 3P, Codex, Claude) по окнам с точным временем сброса в формате системы; пока на экране мод `agent-limits` из herdr-agent-kit, здесь остаётся только расход квоты на задачу |
 | Routing | агент следующей задачи каждой роли, причина во всплывающей подсказке |
 | Recent | последние завершённые задачи и tool-агенты |
 

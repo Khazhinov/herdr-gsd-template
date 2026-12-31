@@ -28,6 +28,7 @@ const agentLabel = (s, aid) => {
 const machineOf = (a) => (a.indexOf("/") < 0 ? null : a.slice(0, a.indexOf("/")));
 const qualify = (m, a) => (!a ? null : m && !a.includes("/") ? `${m}/${a}` : a);
 const inside = (path, root) => !!path && (path === root || path.startsWith(root + "/"));
+const samePhase = (a, b) => String(a).replace(/^0+(?=\d)/, "") === String(b).replace(/^0+(?=\d)/, "");
 const hasNode = (n, id) => !!n && typeof n === "object" && (n.id === id || (n.children || []).some((c) => hasNode(c, id)));
 // A shown block of that mod (herdr-agent-kit's agent-limits draws the same limits for every agent).
 const modShown = (n, mod) => !!n && typeof n === "object" && !n.hidden
@@ -223,6 +224,10 @@ export default class MissionControl extends View {
   }
 
   header(s, p, hub, t) {
+    const phase = p && (p.phases || []).find((ph) => samePhase(ph.id, p.phase));
+    const plans = phase && phase.plans || [];
+    const done = plans.filter((plan) => plan.complete).length;
+    const percent = plans.length ? Math.round(100 * done / plans.length) : 0;
     const sub = p ? [p.milestone, p.phase && `phase ${p.phase}`, p.status].filter(Boolean).join(" · ") : "GSD not available";
     return v_flex().gap(3)
       .child(h_flex().items_center().gap(6)
@@ -236,6 +241,11 @@ export default class MissionControl extends View {
       .child(this.button("restart-hub", "Restart", t, (cx) => this.orch(hub, ["hub", "restart"], cx))
         .tooltip("Restart dashboard publisher and refresh data")))
       .child(div().text_color(t.muted).truncate().child(sub))
+      .when(plans.length > 0, (el) => el.child(h_flex().items_center().gap(8)
+        .child(div().child(`Phase ${p.phase} · ${done}/${plans.length}`))
+        .child(div().flex_1().h(5).rounded(3).bg(t.surface)
+          .child(div().h(5).rounded(3).bg(t.accent).w(`${percent}%`)))
+        .child(div().child(`${percent}%`))))
       .when(Boolean(p && p.stopped_at), (el) => el.child(div().text_color(t.dim).truncate().child(`stopped at ${p.stopped_at}`)));
   }
 
@@ -316,7 +326,7 @@ export default class MissionControl extends View {
     const rows = [];
     for (const ph of p.phases || []) {
       const key = `ph-${ph.id}`;
-      const current = String(ph.id) === String(p.phase);
+      const current = samePhase(ph.id, p.phase);
       const isOpen = this.open[key] ?? current;
       const plans = ph.plans || [];
       const doneN = plans.filter((x) => x.complete).length;
@@ -389,15 +399,20 @@ export default class MissionControl extends View {
         .when(Boolean(q.extra && q.extra.reset_credits_available),
           (el) => el.child(this.pill(`${q.extra.reset_credits_available} resets`, t))));
       for (const w of q.windows || []) {
+        if (w.remaining_percent == null) {
+          out.push(div().text_color(t.dim).child(`${w.name} unknown`));
+          continue;
+        }
+        const reset = w.resets_at ? `resets in ${span(w.resets_at - Date.now() / 1000)}` : "no reset scheduled";
         const pct = Math.max(0, Math.min(100, w.remaining_percent));
         const col = pct <= 15 ? t.blocked : pct <= 35 ? t.ansi3 : t.done;
         out.push(h_flex().id(`q-${kind}-${w.name}`).items_center().gap(8)
-          .tooltip(`${w.name} window: ${Math.round(w.used_percent)}% used, resets in ${span((w.resets_at || 0) - Date.now() / 1000)}`)
+          .tooltip(`${w.name} window: ${Math.round(w.used_percent)}% used, ${reset}`)
           .child(div().w(22).text_color(t.dim).child(w.name))
           .child(div().flex_1().h(5).rounded(3).bg(t.surface)
             .child(div().h(5).rounded(3).bg(col).w(`${Math.max(1, Math.round(pct))}%`)))
           .child(div().w(34).child(`${Math.round(pct)}%`))
-          .child(div().w(110).text_color(t.muted).text_size(11).child(this.resetAt(w.resets_at))));
+          .child(div().w(110).text_color(t.muted).text_size(11).child(w.resets_at ? this.resetAt(w.resets_at) : "")));
       }
       const cost = Object.entries(q.task_cost || {}).filter(([, v]) => v != null).map(([k, v]) => `${k} ≈${Math.round(v)}%`);
       if (cost.length) out.push(div().pl(30).text_size(10.5).text_color(t.dim)

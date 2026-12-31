@@ -126,7 +126,7 @@ def decide(
             )
         ):
             deny(f"quota stale below {weight} reserve {stop}%")
-        elif unknown_policy == "deny":
+        elif unknown_policy == "deny" or a.get("require_known_quota"):
             state = "stale" if q and q.get("stale") else "unknown"
             deny(f"quota {state}: {weight} work fails closed")
         else:

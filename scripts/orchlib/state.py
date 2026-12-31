@@ -162,8 +162,7 @@ def summarize(d, roadmap=None):
 
 
 def providers(cfg, quotas, now, costs=None):
-    """Quota per agent environment (one account per probe kind), not per
-    model variant: variants of one CLI share the same windows."""
+    """Group model variants by quota pool. One CLI can expose several pools."""
     out = {}
     for aid, a in cfg["agents"].items():
         kind = a.get("quota", "none")
