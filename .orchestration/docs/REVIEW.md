@@ -39,8 +39,8 @@ the previous behavior.
 
 For an Antigravity-owned project, merge these sections into the local overrides.
 Choose an available Gemini model. Keep model and effort settings local.
-Antigravity plans and reviews Codex work. Codex executes, researches, debugs and reviews
-Antigravity work. Remove the added overrides to restore the defaults.
+Antigravity plans and reviews Codex work. Opus handles research when its separate quota permits.
+Codex executes, debugs, reviews Antigravity work and covers research when Opus is unavailable. Remove the added overrides to restore the defaults.
 
 `.orchestration/agents.local.toml`
 
@@ -59,7 +59,7 @@ chain = ["antigravity"]
 chain = ["codex"]
 
 [roles.research]
-chain = ["codex"]
+chain = ["antigravity-opus", "codex"]
 
 [roles.debug]
 chain = ["codex"]

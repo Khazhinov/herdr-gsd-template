@@ -82,8 +82,31 @@ preserve the worker flow and report the permission error. See OPERATIONS section
 | after execution | code review of the merged diff | review |
 | then | GSD verifier (`workflow.verifier = true`) and human acceptance | - |
 
-One independent review, one owner correction, rereview only the changed areas.
-If `independent: false` appears in a decision, record that the review was not independent.
+After discussion, continue through planning and independent review unless the user
+or project requires a pause. Correct findings and repeat focused checks until green.
+If a decision reports `independent: false`, record the gap and obtain an independent review.
+
+For Gate 2 always dispatch the plan review with `--gate-phase N` and a fresh ID.
+Collect its report. On `Major issue: no` stop, show `/clear` and `/gsd-execute-phase N`
+on separate lines and end the turn. Never run those commands on the user's behalf.
+Only after the user requests execution run `orch gate resume N --confirmed`.
+Changed plans need a new review. Ordinary reviews do not arm this gate.
+
+Before execution verify `node scripts/phase-state.cjs`. With the pinned local GSD,
+the owner may run `node scripts/phase-state.cjs --repair --plans N` with the actual
+plan count to insert a missing field and refresh the snapshot. Review the diff and
+commit `.planning/state.json` with the planning files. Record estimates before work and
+actual durations afterwards. Never invent missing estimates to populate calibration.
+
+For multi-repository work, list absolute targets in the contract. Request only required
+directories via repeatable `--write-root` from the agent's local `extra_write_roots`.
+Keep each repository's commit and publication policy. For Windows interop problems
+use an authorized `hc run` in the correct space and cwd. Prefer an approved Linux
+filesystem for file-heavy temporary builds on WSL.
+
+After resume, complete the authorized waves, verification and any explicitly approved
+release. Report elapsed times per wave and release, incidents, fixes, evidence,
+untested paths and repository status. A phase request alone grants no deploy rights.
 
 Strict profile (optional): additionally run `/gsd-review` with native reviewer lanes
 (`review.default_reviewers`). Cross-AI execution through GSD itself is available as
@@ -123,6 +146,9 @@ the owner session.
 - Call: `orch tool-ask <module> "<narrow request naming tool and parameters>"` returns a file path
   with the answer. Parameters of a tool: the `card` command named in `TOOLS.md`. Read-only by
   default; add `--write` only when the user explicitly allowed that change.
+- For long MCP work with Kit 0.2.0+, use `orch tool-ask MODULE "request" --async`,
+  then `orch tool-wait MODULE ID --timeout 1800` or `orch tool-result MODULE ID`.
+  Continue a timed-out request by ID. Never resend while delivery is uncertain.
 - Service repository: the `call` line in `.agent-tools/<module>.md`; long tasks with `--async`, then
   one blocking `wait` (inside herdr a watcher child terminal notes you when it ends).
 - With automatic Kit cleanup, add `--keep-open` only for intermediate turns on the same module

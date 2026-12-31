@@ -60,7 +60,7 @@ variables from `[workers] pass_env`.
 
 Worktrees live inside the repository by default (`.orchestration/worktrees/`): Claude inherits folder trust
 from the project root. Codex trusts by Git root, so a worktree gets
-`-c projects."<worktree>".trust_level="trusted"`. Trusting the project root itself stays a human decision.
+`-c 'projects={"<worktree>"={trust_level="trusted"}}'`. Trusting the project root itself stays a human decision.
 
 ## 5. State publishing
 

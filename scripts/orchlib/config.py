@@ -36,6 +36,8 @@ def load(root=None):
     root = Path(root or os.environ.get("ORCH_ROOT") or ROOT).resolve()
     orch = root / ".orchestration"
     agents = _toml(orch / "agents.toml")
+    if any("extra_write_roots" in a for a in agents.get("agents", {}).values()):
+        raise ConfigError("extra_write_roots belongs only in agents.local.toml")
     routing = _toml(orch / "routing.toml")
     # Local overrides stay out of git: personal models, sandbox flags, budgets.
     for base, name in ((agents, "agents.local.toml"), (routing, "routing.local.toml")):
@@ -55,6 +57,9 @@ def validate(cfg):
         where = f"agents.{aid}"
         if not NAME_RE.match(aid):
             raise ConfigError(f"{where}: id must match {NAME_RE.pattern}")
+        roots = a.get("extra_write_roots", [])
+        if not isinstance(roots, list) or not all(isinstance(x, str) and x.strip() for x in roots):
+            raise ConfigError(f"{where}.extra_write_roots must be a list of directory names")
         cmd = a.get("command")
         if not (isinstance(cmd, list) and cmd and all(isinstance(x, str) for x in cmd)):
             raise ConfigError(f"{where}.command must be a non-empty list of strings")

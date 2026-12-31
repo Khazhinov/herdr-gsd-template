@@ -114,8 +114,10 @@ export default class MissionControl extends View {
     const linked = hubs.find((t) => {
       const ids = (t.labels["orch.panes"] || "").split(" ").filter(Boolean);
       const short = root(t).replace(/^\/mnt\/[a-z]\//, "/");
-      return views.some((p) => (!p.cwd || inside(p.cwd, short)) &&
-        ids.some((id) => qualify(space.machine, id) === p.terminal));
+      let paths = {};
+      try { paths = JSON.parse(t.labels["orch.paths"] || "{}") || {}; } catch (_) {}
+      return views.some((p) => ids.some((id) => qualify(space.machine, id) === p.terminal &&
+        (!p.cwd || inside(p.cwd, short) || paths[id] === p.cwd)));
     });
     if (linked || views.some((p) => p.cwd)) return linked || null;
     return hubs.find((t) => inside(space.folder, root(t))) || null;
@@ -437,7 +439,9 @@ export default class MissionControl extends View {
         .tooltip(d.reason)
         .child(div().text_size(10.5).text_color(t.dim).child(short))
         .child(div().text_size(11).text_color(d.selected ? (over ? t.ansi3 : t.foreground) : t.blocked)
-          .child(agentLabel(s, d.selected)))
+          .child(d.primary && d.busy
+            ? `${agentLabel(s, d.primary)} [${d.busy} -> ${agentLabel(s, d.selected)}]`
+            : agentLabel(s, d.selected)))
         .when(d.independent === false, (el) => el.child(div().text_color(t.ansi3).child("!"))));
     }
     const overrides = Object.keys(s.override || {});

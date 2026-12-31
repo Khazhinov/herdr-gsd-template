@@ -69,4 +69,19 @@ Plan a test
     result = state.planning(config.load(root))
     first = result["phases"][0]
     assert first["goal"] == "Show one task" and first["plans"][0]["tasks"][0]["name"] == "First task", result
-    print("GSD policy and dashboard: PASS")
+    md = planning / "STATE.md"
+    original = ("---\nstopped_at: release #42\n---\n## Current Position\n\nPhase: 1\n"
+                "Status: Planned\n\n```\nPlan: 7 of 8\n```\n")
+    md.write_text(original)
+    command = ["node", "scripts/phase-state.cjs"]
+    assert subprocess.run(command, cwd=root, capture_output=True).returncode == 1
+    assert md.read_text() == original
+    for _ in range(2):
+        subprocess.run(command + ["--repair", "--plans", "1"], cwd=root, check=True)
+        assert md.read_text().replace("Total Plans in Phase: 1\n", "") == original
+    subprocess.run(command, cwd=root, check=True)
+    assert (planning / "state.json").exists()
+    subprocess.run(["node", str(tool), "query", "state.begin-phase", "--phase", "1",
+                    "--name", "Demo", "--plans", "1"], cwd=root, check=True)
+    assert "Executing Phase 1" in md.read_text()
+    print("GSD policy, phase state and dashboard: PASS")

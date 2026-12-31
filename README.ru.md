@@ -167,6 +167,21 @@ bootstrap отказывается работать, пока конфликты
 
 ## Рабочий цикл владельца
 
+Для Gate 2 запустите проверку планов командой `python3 scripts/orch.py dispatch review.md --role review --id plans-14 --gate-phase 14`.
+Соберите отчёт и после независимого одобрения остановитесь. Покажите `/clear` и `/gsd-execute-phase 14`.
+Только по запросу пользователя на выполнение вызовите `python3 scripts/orch.py gate resume 14 --confirmed`.
+При изменении планов повторите ревью. Обычные ревью эту проверку не включают.
+
+В корне проекта запустите `node scripts/phase-state.cjs`. При установленном локальном GSD
+владелец может добавить `--repair --plans 4` для фазы из четырёх планов. Команда добавит
+пропущенное поле и обновит устаревший снимок. Проверьте и зафиксируйте изменения планирования вместе.
+
+Для соседнего репозитория задайте `extra_write_roots = ["../peer"]` в секции `[agents.codex]`
+файла `.orchestration/agents.local.toml`. Передавайте `--write-root ../peer` только нужным
+задачам execute. Другим CLI нужен соответствующий `write_root_flag`.
+С Agent Kit 0.2.0+ вызовите `tool-ask MODULE "запрос" --async`, затем
+`tool-wait MODULE ID --timeout 1800`. После таймаута продолжайте ожидание по ID.
+
 ```bash
 python3 scripts/orch.py quota                      # живые квоты всех агентов
 python3 scripts/orch.py route execute              # кто получит тяжёлую задачу и почему
@@ -194,7 +209,7 @@ python3 scripts/orch.py worktree merge 14-01
 ### Исследования через Opus и подписи агентов
 
 Первым исследователем остаётся Codex. Если он недоступен, шаблон может выбрать
-`antigravity-opus` и запустить `agy --model claude-opus-5-5-medium`. Проверьте доступ
+`antigravity-opus` и запустить `agy --model claude-opus-5-5-high`. Проверьте доступ
 командой `agy models`. Если модель недоступна или не нужна, удалите её из цепочки
 исследований. Для приоритета Opus объедините пример с `.orchestration/routing.local.toml`.
 
@@ -224,7 +239,7 @@ model_label = "astra 6.3"
 strength = "high"
 ```
 
-Примеры дают `agy(neon 4 ●)` и `codex(astra 6.3 ◕)`. Для Opus задано `agy(opus 5.5 ◑)`.
+Примеры дают `agy(neon 4 ●)` и `codex(astra 6.3 ◕)`. Для Opus задано `agy(opus 5.5 ◕)`.
 Символ отражает заданный уровень усилий (low ◔, medium ◑, high ◕, xhigh или max ●).
 Поля `runtime_label` и `strength_icon` меняют имя среды и значок, а `display` заменяет
 всю подпись. Для старых публикаторов сохраняется показ идентификаторов.

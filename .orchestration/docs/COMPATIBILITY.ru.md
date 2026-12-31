@@ -9,7 +9,7 @@
 | Herdr App | 0.1.11 (Windows) | необязателен | мод Mission Control и раскладка; ядро в WSL как SSH-машина |
 | Antigravity CLI | 1.6.5 | `>= 1.6.5` | Gemini Models, `agy usage --json`, SessionStart |
 | Claude Code | 2.1.316 | `>= 2.1.316` | statusline `rate_limits`, наследование доверия папки |
-| Codex CLI | 0.180.0 | `>= 0.165.0` | `--no-daemon`, `app-server` RPC квот, `-c projects.<path>.trust_level` |
+| Codex CLI | 0.180.0 | `>= 0.165.0` | `--no-daemon`, `app-server` RPC квот, `-c 'projects={"<worktree>"={trust_level="trusted"}}'` |
 | Node.js | 24.24.0 | `>= 24` | npm 11.21.3 |
 | Python | 3.12.3 | `>= 3.11` | `tomllib`, `datetime.UTC` |
 | Kimi Code | установлен в `~/.kimi-code/bin`, подписка не оплачена | `candidate` | TUI без начального промпта (`prompt = "send"`); smoke-тест не выполнен |

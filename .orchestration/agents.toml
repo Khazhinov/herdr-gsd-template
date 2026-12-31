@@ -44,8 +44,8 @@ max_parallel = 1
 gsd_runtime = "antigravity"
 runtime_label = "agy"
 model_label = "opus 5.5"
-strength = "medium"
-command = ["agy", "--model", "claude-opus-5-5-medium", "--prompt-interactive"]
+strength = "high"
+command = ["agy", "--model", "claude-opus-5-5-high", "--prompt-interactive"]
 prompt = "arg"
 capabilities = ["research", "review"]
 cost_tier = "premium"
@@ -75,7 +75,8 @@ runtime_label = "codex"
 command = ["codex", "--no-daemon"]
 # Worktree runs: let the sandbox write the shared .git, and trust the new
 # checkout explicitly (Codex trusts per git root, a worktree is a new root).
-worktree_args = ["--add-dir", "{git_common_dir}", "-c", 'projects."{cwd}".trust_level="trusted"']
+worktree_args = ["--add-dir", "{git_common_dir}", "-c", 'projects={{cwd_json}={trust_level="trusted"}}']
+write_root_flag = "--add-dir"
 prompt = "arg"
 compact_command = "/compact"
 clear_command = "/new"

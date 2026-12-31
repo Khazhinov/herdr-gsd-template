@@ -128,6 +128,11 @@ class Routing(unittest.TestCase):
         self.assertEqual(d["selected"], "claude")
         self.assertIn("kimi (stability candidate", d["reason"])
 
+    def test_busy_primary_is_visible(self):
+        d = self.decide("execute", {"codex": q("codex", 90), "claude": q("claude", 90)}, running={"codex": 2})
+        route = state.summary(d)
+        self.assertEqual((route["primary"], route["busy"], route["selected"]), ("codex", "busy 2/2", "claude"))
+
     def test_busy_agent_skipped(self):
         d = self.decide("execute", {"codex": q("codex", 70), "claude": q("claude", 90)}, running={"codex": 2})
         self.assertEqual(d["selected"], "claude")
@@ -476,6 +481,53 @@ class Lifecycle(unittest.TestCase):
     def calls(self):
         return json.loads(Path(self.env["FAKE_HC_STATE"]).read_text())["calls"]
 
+    def test_gate_requires_matching_green_review(self):
+        plan = self.repo / ".planning/phases/02-demo/02-01-PLAN.md"
+        plan.parent.mkdir(parents=True)
+        plan.write_text("approved")
+        t = json.loads(self.run_orch("dispatch", self.task(), "--role", "review", "--id", "gate",
+                                     "--gate-phase", "2", "--json")[1])
+        resume = ("gate", "resume", "2", "--confirmed")
+        with self.assertRaisesRegex(SystemExit, "green review"):
+            self.run_orch(*resume)
+        Path(t["report"]).parent.mkdir(parents=True, exist_ok=True)
+        Path(t["report"]).write_text("Major issue: no\n")
+        result = json.loads(self.run_orch("collect", "gate")[1])
+        self.assertIn("/gsd-execute-phase 2", result["stop"])
+        with self.assertRaisesRegex(SystemExit, "Gate 2 pending"):
+            self.run_orch("dispatch", self.task(), "--role", "execute", "--id", "early")
+        plan.write_text("changed")
+        with self.assertRaisesRegex(SystemExit, "plans changed"):
+            self.run_orch(*resume)
+        plan.write_text("approved")
+        self.assertEqual(self.run_orch(*resume)[0], 0)
+        self.assertFalse((self.repo / ".orchestration/runtime/gate.json").exists())
+
+    def test_explicit_extra_roots(self):
+        local = self.repo / ".orchestration/agents.local.toml"
+        local.write_text(local.read_text().replace("[agents.codex]", '[agents.codex]\nextra_write_roots=["../peer",".."]'))
+        peer = self.repo.parent / "peer"
+        peer.mkdir()
+        args = ("dispatch", self.task(), "--role", "execute", "--id", "extra", "--json", "--write-root")
+        for name in ("../other", ".."):
+            with self.assertRaisesRegex(SystemExit, "write root"):
+                self.run_orch(*args, name)
+        t = json.loads(self.run_orch(*args, "../peer")[1])
+        self.assertIn(str(peer), Path(t["contract"]).read_text())
+        self.assertIn(str(peer), next(c for c in self.calls() if c[0] == "run"))
+
+    def test_tools_link_persists_hub_and_forwards_wait(self):
+        kit = self.repo.parent / "kit"
+        kit.mkdir()
+        (kit / "tool_ask.py").touch()
+        with mock.patch.dict(os.environ, HERDR_AGENT_KIT=str(kit)), mock.patch("subprocess.call", return_value=0) as call:
+            self.run_orch("tools-link", "example")
+            self.assertEqual(config.load(self.repo)["routing"]["tools"]["hub"], str(kit))
+            self.run_orch("tool-ask", "example", "request", "--async")
+            self.assertIn("--async", call.call_args.args[0])
+            self.run_orch("tool-wait", "example", "id", "--timeout", "600")
+            self.assertEqual(call.call_args.args[0][-5:], ["wait", "example", "id", "--timeout", "600"])
+
     def test_execute_lifecycle(self):
         rc, out = self.run_orch("dispatch", self.task(), "--role", "execute", "--id", "p1-exec", "--json")
         self.assertEqual(rc, 0, out)
@@ -490,7 +542,9 @@ class Lifecycle(unittest.TestCase):
         self.assertTrue(any(a.startswith("PATH=") for a in argv))
         self.assertIn("--no-daemon", argv)
         self.assertIn("--add-dir", argv)
-        self.assertIn(f'projects."{wt}".trust_level="trusted"', argv)
+        import tomllib
+        trust = tomllib.loads(next(x for x in argv if x.startswith("projects=")))
+        self.assertEqual(trust["projects"], {str(wt): {"trust_level": "trusted"}})
         self.assertIn("orch.task=p1-exec", run)
         contract = Path(t["contract"]).read_text()
         self.assertIn("Do not run git commit", contract)
@@ -657,9 +711,9 @@ class Lifecycle(unittest.TestCase):
         self.assertEqual(sorted(s["providers"]), ["antigravity", "antigravity-opus", "claude", "codex"])
         self.assertEqual(s["providers"]["codex"]["agents"], ["codex"])
         self.assertEqual(s["providers"]["antigravity-opus"]["agents"], ["antigravity-opus"])
-        self.assertEqual(s["agents"]["antigravity-opus"]["display"], "agy(opus 5.5 ◑)")
-        self.assertEqual(s["agents"]["antigravity-opus"]["strength"], "medium")
-        self.assertEqual(s["agents"]["antigravity-opus"]["strength_icon"], "◑")
+        self.assertEqual(s["agents"]["antigravity-opus"]["display"], "agy(opus 5.5 ◕)")
+        self.assertEqual(s["agents"]["antigravity-opus"]["strength"], "high")
+        self.assertEqual(s["agents"]["antigravity-opus"]["strength_icon"], "◕")
 
     def test_account_ledger_serializes_concurrent_admission(self):
         c = config.load(self.repo)
@@ -817,6 +871,16 @@ class Hub(unittest.TestCase):
                 mock.patch.object(hc, "doc_put_once"), mock.patch.object(hc, "label") as label:
             state.publish(c, dict(project="app", quotas={}, routing={}, updated_at=1), hub="hub", terminals=terms)
             self.assertEqual(label.call_args.args[1]["orch.panes"], "tab")
+            terms += [dict(tab, address="bind", cwd="/bind/app"),
+                      dict(tab, address="left", foreground={"cwd": "/elsewhere"}),
+                      dict(other, address="external")]
+            snap = dict(project="app", quotas={}, routing={}, updated_at=1,
+                        tasks=[{"terminal": "external", "state": "running"}])
+            state.publish(c, snap, hub="hub", terminals=terms)
+            self.assertEqual(label.call_args.args[1]["orch.panes"], "tab bind external")
+            self.assertEqual(json.loads(label.call_args.args[1]["orch.paths"])["external"], "/other/app")
+        with mock.patch("os.path.samefile", side_effect=lambda p, r: str(p) == "/bind/app"):
+            self.assertTrue(hc.in_project({"cwd": "/bind/app/src"}, root))
 
         def tool(name, cwd, **labels):
             return dict(cwd=cwd, labels={"orch.tool": name, **labels})

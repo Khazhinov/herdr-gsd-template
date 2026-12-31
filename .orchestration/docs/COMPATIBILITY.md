@@ -9,7 +9,7 @@ English | [Русский](COMPATIBILITY.ru.md)
 | Herdr App | 0.1.11 (Windows) | optional | Mission Control mod and layout; core in WSL as an SSH machine |
 | Antigravity CLI | 1.6.5 | `>= 1.6.5` | Gemini Models, `agy usage --json`, SessionStart |
 | Claude Code | 2.1.316 | `>= 2.1.316` | statusline `rate_limits`, folder trust inheritance |
-| Codex CLI | 0.180.0 | `>= 0.165.0` | `--no-daemon`, `app-server` quota RPC, `-c projects.<path>.trust_level` |
+| Codex CLI | 0.180.0 | `>= 0.165.0` | `--no-daemon`, `app-server` quota RPC, `-c 'projects={"<worktree>"={trust_level="trusted"}}'` |
 | Node.js | 24.24.0 | `>= 24` | npm 11.21.3 |
 | Python | 3.12.3 | `>= 3.11` | `tomllib`, `datetime.UTC` |
 | Kimi Code | installed in `~/.kimi-code/bin`, subscription not paid | `candidate` | TUI without an initial prompt (`prompt = "send"`); smoke test not run |

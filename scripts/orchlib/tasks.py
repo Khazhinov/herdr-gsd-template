@@ -6,6 +6,7 @@ with a sentinel and, for execution, its branch carries commits on a clean tree.
 
 import fcntl
 import json
+import hashlib
 import os
 import re
 import shutil
@@ -381,7 +382,7 @@ PROTOCOL = """
 ## Orchestration protocol (appended by orch.py; overrides nothing above)
 
 - Task id: `{id}`; role: `{role}`; you are a bounded worker, not the project owner.
-- Work only inside `{cwd}`. Do not modify `.planning/`. Do not start other agents or GSD
+- Work only inside `{cwd}`{additional}. Do not modify `.planning/`. Do not start other agents or GSD
   orchestrators.
 {commit_rule}- Write your report to `{report}` (create folders as needed). Its last line must be
   exactly one of:
@@ -407,6 +408,52 @@ def archive_replaced_task(cfg, tid, old):
     shutil.move(task_path(cfg, tid), archive / f"{tid}.json")
 
 
+def plan_snapshot(cfg, phase):
+    if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)*", phase):
+        raise SystemExit("invalid phase")
+    root = cfg["root"] / ".planning/phases"
+    plans = {str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest()
+             for p in root.glob("*/*PLAN.md")
+             if p.parent.name.split("-", 1)[0].lstrip("0") == phase.lstrip("0")
+             and (p.name == "PLAN.md" or p.name.endswith("-PLAN.md"))}
+    if not plans:
+        raise SystemExit(f"no plans for phase {phase}")
+    return plans
+
+
+def resume_gate(cfg, phase):
+    path = runtime(cfg) / "gate.json"
+    with admission():
+        if not path.exists():
+            raise SystemExit("no pending Gate 2")
+        gate = json.loads(path.read_text())
+        if phase != gate["phase"] or gate["plans"] != plan_snapshot(cfg, phase):
+            raise SystemExit("phase or plans changed, repeat Gate 2 review")
+        review = load_task(cfg, gate["review"])
+        if (review.get("gate") != gate or review.get("role") != "review"
+                or not review.get("independent") or review.get("state") != "complete"
+                or review.get("verdict") != "Major issue: no"):
+            raise SystemExit("Gate 2 needs a collected independent green review")
+        path.replace(path.with_name("gate-resumed.json"))
+
+
+def additional_roots(cfg, agent, role, requested):
+    if not requested:
+        return []
+    if role != "execute" or not agent.get("write_root_flag"):
+        raise SystemExit("--write-root requires an execute worker with write_root_flag")
+    paths = []
+    for name in dict.fromkeys(requested):
+        if name not in agent.get("extra_write_roots", []):
+            raise SystemExit(f"write root not allowed: {name}")
+        path = (cfg["root"] / name).resolve()
+        if (not path.is_dir() or cfg["root"].is_relative_to(path)
+                or {".git", ".planning", ".orchestration"} & set(path.parts)):
+            raise SystemExit(f"invalid write root: {path}")
+        paths.append(str(path))
+    return paths
+
+
 def dispatch(
     cfg,
     task_file,
@@ -420,9 +467,13 @@ def dispatch(
     replace=False,
     of=None,
     notify_owner=True,
+    write_roots=(),
+    gate_phase=None,
 ):
     if not ID_RE.match(tid):
         raise SystemExit(f"invalid task id {tid!r}: {ID_RE.pattern}")
+    if gate_phase is not None and role != "review":
+        raise SystemExit("--gate-phase requires review")
     body = Path(task_file).read_text()
     quotas = quota.all_quotas(cfg)
     ov = override_get(cfg).get(role)
@@ -450,6 +501,17 @@ def dispatch(
         if not d["selected"]:
             raise SystemExit(d["reason"])
         aid = d["selected"]
+        roots = additional_roots(cfg, cfg["agents"][aid], role, write_roots)
+        gate_path = runtime(cfg) / "gate.json"
+        gate = None
+        if role == "execute" and gate_path.exists():
+            raise SystemExit("Gate 2 pending: stop until the user requests phase execution")
+        if gate_phase is not None:
+            if not d["independent"]:
+                raise SystemExit("Gate 2 requires independent review")
+            if gate_path.exists() and json.loads(gate_path.read_text())["phase"] != gate_phase:
+                raise SystemExit("another phase has a pending Gate 2")
+            gate = {"phase": gate_phase, "review": tid, "plans": plan_snapshot(cfg, gate_phase)}
         if task_path(cfg, tid).exists():
             archive_replaced_task(cfg, tid, old)
         acct = quota.account(cfg, aid)
@@ -473,6 +535,8 @@ def dispatch(
             "quota_start": raw_windows,
             "state": "starting",
         }
+        if gate:
+            write_json(gate_path, gate)
         data["entries"].append(entry)
         save_ledger(data)
     a = cfg["agents"][aid]
@@ -499,6 +563,8 @@ def dispatch(
                 id=tid,
                 role=role,
                 cwd=cwd,
+                additional=(" and these approved roots (owner commits separately): "
+                            + ", ".join(f"`{p}`" for p in roots)) if roots else "",
                 report=report,
                 commit_rule=(
                     f"- You are on branch `{branch}`. Do not run git commit: "
@@ -517,8 +583,11 @@ def dispatch(
             common = git(cfg, "rev-parse", "--path-format=absolute", "--git-common-dir")
             argv += [
                 x.replace("{git_common_dir}", common).replace("{cwd}", str(cwd))
+                .replace("{cwd_json}", json.dumps(str(cwd), ensure_ascii=False))
                 for x in a.get("worktree_args", [])
             ]
+        for root in roots:
+            argv += [a["write_root_flag"], root]
         # herdr-core starts programs with the core's environment, not the caller's:
         # carry PATH, proxies and locale explicitly.
         w = cfg["routing"].get("workers", {})
@@ -566,6 +635,7 @@ def dispatch(
             "agent": aid,
             "terminal": addr or name,
             "startup": startup,
+            "gate": gate,
             "name": name,
             "cwd": str(cwd),
             "branch": branch,
@@ -855,6 +925,8 @@ def collect(cfg, tid, keep_worker=False):
         "task": tid,
         "state": state,
         "why": why,
+        **({"stop": f"STOP. Wait for the user.\n/clear\n/gsd-execute-phase {t['gate']['phase']}"}
+           if t.get("gate") and why == "Major issue: no" else {}),
         "evidence": ev,
         "report": t["report"],
         "backup": str(backup),

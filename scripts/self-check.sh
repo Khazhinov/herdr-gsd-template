@@ -19,7 +19,7 @@ required=(
   .orchestration/templates/task.md .orchestration/templates/report.md
   .agents/skills/gsd-context-discipline/SKILL.md .agents/skills/orch-workers/SKILL.md
   scripts/orch.py scripts/orchlib/route.py scripts/orchlib/quota.py scripts/orchlib/tasks.py
-  scripts/version-check.py scripts/doctor.sh herdr-app/gsd-mission-control/main.js
+  scripts/phase-state.cjs scripts/version-check.py scripts/doctor.sh herdr-app/gsd-mission-control/main.js
 )
 (( TEMPLATE )) && required+=(README.md LICENSE .codex/config.toml tests/test_orch.py)
 for f in "${required[@]}"; do [[ -f "$f" ]] || fail "missing $f"; done
@@ -57,6 +57,10 @@ PY
 # v0.2 dispatch must not depend on the legacy Herdr TUI API.
 ! grep -R -nE 'herdr (agent|pane) ' scripts/orch.py scripts/orchlib >/dev/null || fail "legacy herdr API in orchestration scripts"
 
+node --check scripts/phase-state.cjs
+if [[ -f .planning/state.json ]] && git ls-files --others --exclude-standard -- .planning/state.json | grep -q .; then
+  fail "commit .planning/state.json alongside STATE.md and ROADMAP.md before merging"
+fi
 if (( ! TEMPLATE )); then
   echo 'self-check (project): PASS'
   exit 0

@@ -39,8 +39,8 @@ python3 scripts/orch.py dispatch review.md --role review --id check-1 --of build
 
 Для проекта с владельцем Antigravity объедините эти секции с локальными настройками.
 Выберите доступную модель Gemini. Конкретная модель и уровень усилий остаются локальными.
-Antigravity планирует и проверяет работу Codex. Codex исполняет задачи, исследует, отлаживает
-и проверяет работу Antigravity. Для снятия ограничений удалите добавленные значения.
+Antigravity планирует и проверяет работу Codex. При доступной отдельной квоте исследования ведёт Opus.
+Codex исполняет задачи, отлаживает, проверяет работу Antigravity и подменяет Opus в исследованиях. Для снятия ограничений удалите добавленные значения.
 
 `.orchestration/agents.local.toml`
 
@@ -59,7 +59,7 @@ chain = ["antigravity"]
 chain = ["codex"]
 
 [roles.research]
-chain = ["codex"]
+chain = ["antigravity-opus", "codex"]
 
 [roles.debug]
 chain = ["codex"]

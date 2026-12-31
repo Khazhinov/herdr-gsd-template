@@ -36,6 +36,8 @@ def start(root=ROOT, cwd=None):
     except (OSError, subprocess.TimeoutExpired) as error:
         report['detail'] = str(error)
     target = root / '.orchestration/runtime/session-start.json'
+    if target.with_name("gate.json").exists():
+        report["gate"] = "Gate 2 pending. Resume only on an explicit phase execution request."
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
@@ -58,6 +60,8 @@ def main():
     report = start(cwd=payload.get('cwd') if isinstance(payload, dict) else None)
     if args.hook:
         context = CONTEXT + f" SessionStart has already attempted owner startup: {report['status']}."
+        if report.get("gate"):
+            context += " " + report["gate"]
         if report['status'] == 'unavailable':
             context += ' Herdr startup needs attention; inspect .orchestration/runtime/session-start.json.'
         if args.antigravity:

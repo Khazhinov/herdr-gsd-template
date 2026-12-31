@@ -4,6 +4,7 @@ JSON-RPC (documents, event subscription). ORCH_HC replaces the binary in tests."
 import contextlib
 import json
 import os
+from pathlib import Path
 import subprocess
 import sys
 import threading
@@ -232,17 +233,31 @@ def _inside(path, root):
     return p == r or p.startswith(r + os.sep)
 
 
-def in_project(term, root):
-    """Trust a live cd. WSL may omit the drive prefix of the launch directory."""
-    launch = term.get("cwd") or ""
-    current = (term.get("foreground") or {}).get("cwd") or launch
-    if not current:
+def in_project(term, root, workers=()):
+    """Prefer a live cd. WSL may expose a drive-less path or a bind mount."""
+    if term.get("address") in workers:
+        return True
+    current = (term.get("foreground") or {}).get("cwd") or term.get("cwd")
+    if not current or not os.path.isabs(current):
         return False
     if _inside(current, root):
         return True
-    parts = launch.split("/", 3)
-    return (len(parts) == 4 and parts[:2] == ["", "mnt"] and len(parts[2]) == 1
-            and _inside(launch, root) and _inside("/".join(parts[:3]) + current, root))
+    parts = Path(root).parts
+    if (len(parts) >= 4 and parts[:2] == ("/", "mnt") and len(parts[2]) == 1
+            and parts[2].isalpha() and not current.startswith("/mnt/")
+            and _inside(current, Path("/", *parts[3:]))):
+        launch = Path(term.get("cwd") or "").parts
+        return not (len(launch) > 2 and launch[:2] == parts[:2] and len(launch[2]) == 1
+                    and launch[2] != parts[2])
+    path = Path(os.path.realpath(current))
+    try:
+        return any(os.path.samefile(p, root) for p in (path, *path.parents))
+    except OSError:
+        return False
+
+
+def active_workers(tasks):
+    return {t["terminal"] for t in tasks if t.get("terminal") and t.get("state") == "running"}
 
 
 def _tab_terminals(node):

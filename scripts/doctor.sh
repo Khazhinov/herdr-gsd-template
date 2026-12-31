@@ -11,7 +11,14 @@ echo "== agent environment =="
 python3 - <<'PY'
 import sys
 sys.path.insert(0, "scripts")
-from orchlib import hc
+from pathlib import Path
+from orchlib import config, hc
+from orch import hub_dir
+hub = hub_dir(config.load())
+if Path(".agent-tools/TOOLS.md").exists() and not (hub and (hub / "tool_ask.py").is_file()):
+    print("WARNING: linked Kit unavailable. Set HERDR_AGENT_KIT or [tools] hub in routing.local.toml.")
+if Path(".codex/hooks.json").exists() or (Path.home() / ".codex/hooks.json").exists():
+    print("Codex: before parallel dispatch open the project once and review any 'Hooks need review' prompt.")
 if hc.codex_daemon():
     print(f"Codex daemon: FAIL: {hc.DAEMON_HINT}", file=sys.stderr)
     sys.exit(6)
@@ -32,6 +39,10 @@ echo "== versions =="
 echo "== repository =="
 git rev-parse --show-toplevel >/dev/null
 echo "planning: $([[ -d .planning ]] && echo initialized || echo 'not initialized')"
+
+if [[ -f .planning/STATE.md ]]; then
+  node scripts/phase-state.cjs || echo "WARNING: verify planning state before phase execution" >&2
+fi
 
 echo "== static checks =="
 ./scripts/self-check.sh --offline >/dev/null

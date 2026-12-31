@@ -168,6 +168,21 @@ and bootstrap refuses to run until the conflicts are resolved. Then `/gsd-onboar
 
 ## Owner work cycle
 
+For Gate 2, review the plans with `python3 scripts/orch.py dispatch review.md --role review --id plans-14 --gate-phase 14`.
+Collect the review and stop after independent approval. Show `/clear` and `/gsd-execute-phase 14`.
+Only when the user requests execution run `python3 scripts/orch.py gate resume 14 --confirmed`.
+Any change to the plan set requires a new review. Ordinary reviews do not activate this check.
+
+Run `node scripts/phase-state.cjs` from the project root. With local GSD installed,
+the owner can use `--repair --plans 4` for a four-plan phase to add a missing count
+and refresh a stale snapshot. Review and commit the planning changes together.
+
+For a sibling checkout, set `extra_write_roots = ["../peer"]` under `[agents.codex]` in
+`.orchestration/agents.local.toml` and pass `--write-root ../peer` only to the execute
+tasks that need it. Other CLIs need an equivalent `write_root_flag`.
+With Agent Kit 0.2.0+, use `tool-ask MODULE "request" --async` followed by
+`tool-wait MODULE ID --timeout 1800`. Resume a timeout by ID.
+
 ```bash
 python3 scripts/orch.py quota                      # live quotas of all agents
 python3 scripts/orch.py route execute              # who gets a heavy task and why
@@ -195,7 +210,7 @@ Role strategies: `ordered` (first suitable agent in the chain), `cheapest` (by `
 ### Optional Opus researcher and agent badges
 
 Codex remains first for research. When Codex is ineligible, the template can use
-`antigravity-opus` via `agy --model claude-opus-5-5-medium`. Check access with `agy models`.
+`antigravity-opus` via `agy --model claude-opus-5-5-high`. Check access with `agy models`.
 Remove this entry from the research chain if the model is unavailable or you want to
 disable it. To try Opus first, merge this example into `.orchestration/routing.local.toml`.
 
@@ -225,7 +240,7 @@ strength = "high"
 ```
 
 The examples produce `agy(neon 4 ●)` and `codex(astra 6.3 ◕)`. The Opus entry reads
-`agy(opus 5.5 ◑)`. The symbols represent configured effort (low ◔, medium ◑, high ◕,
+`agy(opus 5.5 ◕)`. The symbols represent configured effort (low ◔, medium ◑, high ◕,
 xhigh or max ●). Use `runtime_label` or `strength_icon` to customize a badge, or `display`
 to replace it. Projects using older publishers fall back to agent IDs.
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0 - 2026-12-31
+
+- Bind Gate 2 reviews to the exact plan set and pause execution until the owner confirms the user requested that phase. Detect missing plan counts and stale GSD snapshots. Provide an explicit owner repair.
+- Support per-task write roots from local settings, exact Codex worktree trust and long MCP requests with Agent Kit 0.2.0. Check local hooks and tool links.
+- Keep Mission Control attached to WSL aliases and active external worktrees. Show busy routing and fallback decisions. Use high effort for the quota-checked Opus variant. Codex remains the default worker.
+
 ## 0.4.0 - 2026-12-31
 
 - Keep Codex first for research and add an Antigravity Opus fallback with its own Claude and GPT quota. Skip it when the reading is missing or stale.

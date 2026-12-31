@@ -112,6 +112,8 @@ def cmd_dispatch(cfg, a):
         report=a.report,
         replace=a.replace,
         of=a.of,
+        write_roots=a.write_root,
+        gate_phase=a.gate_phase,
     )
     if not out(t, a.json):
         print(f"{t['id']}: {t['agent']} in {t['terminal']} cwd={t['cwd']}")
@@ -127,6 +129,12 @@ def cmd_dispatch(cfg, a):
                   f"On the hub's notification: orch.py collect {t['id']}")
         else:
             print("No Herdr owner terminal registered. Manual recovery: orch.py collect " + t["id"])
+    return 0
+
+
+def cmd_gate(cfg, a):
+    tasks.resume_gate(cfg, a.phase)
+    print(f"Gate 2 resumed for phase {a.phase}")
     return 0
 
 
@@ -270,13 +278,33 @@ def cmd_tools(cfg, a, ask=False, link=False):
         args += [a.cmd.removeprefix("tool-"), a.module]
         if a.profile:
             args += ["--profile", a.profile]
+    elif a.cmd in ("tool-wait", "tool-result"):
+        args += [a.cmd.removeprefix("tool-"), a.module, a.task]
+        if getattr(a, "timeout", None):
+            args += ["--timeout", str(a.timeout)]
     elif ask:
         args += ["ask", a.module, a.request, *(["--write"] if a.write else []), "--timeout", str(a.timeout)]
+        if a.async_:
+            args.append("--async")
         if a.keep_open:
             args.append("--keep-open")
     else:
         args += ["list"]
-    return subprocess.call(args)
+    rc = subprocess.call(args)
+    if link and rc == 0 and not cfg["routing"].get("tools", {}).get("hub"):
+        local = root / ".orchestration/routing.local.toml"
+        ignored = subprocess.run(["git", "-C", str(root), "check-ignore", "-q", str(local)])
+        if ignored.returncode or local.is_symlink():
+            print("Set [tools] hub manually in an ignored routing.local.toml", file=sys.stderr)
+        else:
+            import tomllib
+            original = local.read_text() if local.exists() else ""
+            if "tools" not in tomllib.loads(original):
+                with local.open("a") as f:
+                    f.write("\n[tools]\nhub = " + json.dumps(str(h.resolve()), ensure_ascii=False) + "\n")
+            else:
+                print("Set hub in the existing local [tools] section", file=sys.stderr)
+    return rc
 
 
 # ---------------------------------------------------------------- dashboard
@@ -372,14 +400,14 @@ def render(s, color=True):
     return "\n".join(L)
 
 
-def project_busy(terms, root, hub):
+def project_busy(terms, root, hub, workers=()):
     """A live terminal other than the hub works inside the project: an App pane,
-    the owner, a worker (worktrees live under the root)."""
+    the owner or a worker, including external worktrees."""
     root = str(root)
     return any(
         t.get("state") == "live"
         and t.get("address") != hub
-        and hc.in_project(t, root)
+        and hc.in_project(t, root, workers)
         for t in terms
     )
 
@@ -441,7 +469,7 @@ def cmd_watch(cfg, a):
             return 0
         if idle_exit and now - busy_at >= 60:
             try:
-                if project_busy(hc.ls(), cfg["root"], hub):
+                if project_busy(hc.ls(), cfg["root"], hub, hc.active_workers(tasks.all_tasks(cfg))):
                     busy_at = now
                 elif now - busy_at >= idle_exit:
                     print(f"no terminal in the project for {idle_exit // 60} min; hub exits",
@@ -696,8 +724,14 @@ def main(argv=None):
     s.add_argument("--no-worktree", action="store_true")
     s.add_argument("--base", default="HEAD")
     s.add_argument("--report")
+    s.add_argument("--write-root", action="append", default=[], help="allowlisted additional execute directory")
     s.add_argument("--replace", action="store_true")
     s.add_argument("--of", help="task id whose author account must be excluded for review")
+    s.add_argument("--gate-phase", help="bind a Gate 2 review to the current plans")
+    s = p("gate")
+    s.add_argument("op", choices=["resume"])
+    s.add_argument("phase")
+    s.add_argument("--confirmed", required=True, action="store_true", help="user requested execution")
     s = p("wait")
     s.add_argument("--timeout", type=int, default=180)
     s = p("collect")
@@ -724,7 +758,14 @@ def main(argv=None):
         s = p(cmd)
         s.add_argument("module")
         s.add_argument("--profile")
+    for cmd in ("tool-wait", "tool-result"):
+        s = p(cmd)
+        s.add_argument("module")
+        s.add_argument("task")
+        if cmd == "tool-wait":
+            s.add_argument("--timeout", type=int)
     s = p("tool-ask")
+    s.add_argument("--async", dest="async_", action="store_true")
     s.add_argument("--keep-open", action="store_true", help="retain the Kit worker for a follow-up")
     s.add_argument("module")
     s.add_argument("request")
@@ -751,7 +792,7 @@ def main(argv=None):
     except config.ConfigError as e:
         print(f"config error: {e}", file=sys.stderr)
         return 2
-    if a.cmd in ("tools", "tool-status", "tool-stop"):
+    if a.cmd in ("tools", "tool-status", "tool-stop", "tool-wait", "tool-result"):
         return cmd_tools(cfg, a)
     if a.cmd == "tool-ask":
         return cmd_tools(cfg, a, ask=True)

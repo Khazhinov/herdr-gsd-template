@@ -203,7 +203,13 @@ def project_tools(cfg, terms):
 
 
 def summary(d):
-    return {k: d[k] for k in ("selected", "weight", "strategy", "independent", "reason")}
+    result = {k: d[k] for k in ("selected", "weight", "strategy", "independent", "reason")}
+    if d["strategy"] == "ordered" and d.get("candidates"):
+        first = d["candidates"][0]
+        busy = next((why for why in first["why"] if "busy " in why), None)
+        if busy and first["agent"] != d["selected"]:
+            result.update(primary=first["agent"], busy=busy)
+    return result
 
 
 def review_routes(cfg, quotas, override, data):
@@ -336,15 +342,19 @@ def publish(cfg, state, hub=None, rev=None, terminals=()):
     tasks.write_json(path, state)
     hc.doc_put_once(f"orch-{state['project']}"[:32], state)
     if hub:
+        workers = hc.active_workers(state.get("tasks", ()))
+        panes = {
+            t["address"]: (t.get("foreground") or {}).get("cwd") or t.get("cwd")
+            for t in terminals
+            if t.get("state") == "live" and t.get("address") and t["address"] != hub
+            and hc.in_project(t, cfg["root"], workers)
+        }
         labels = {
             "orch.hub": state["project"],
             "orch.state": str(path),
-            # WSL foreground cwd may omit the drive prefix. The launch cwd is canonical.
-            "orch.panes": " ".join(
-                t["address"] for t in terminals
-                if t.get("state") == "live" and t.get("address") and t["address"] != hub
-                and t.get("cwd") and Path(t["cwd"]).is_relative_to(cfg["root"])
-            ),
+            "orch.panes": " ".join(panes),
+            "orch.paths": json.dumps({tid: cwd for tid, cwd in panes.items()
+                                      if cwd and not Path(cwd).is_relative_to(cfg["root"])}),
             "orch.rev": str(rev or int(state["updated_at"])),
         }
         for a, q in state["quotas"].items():
