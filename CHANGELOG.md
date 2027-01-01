@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.3 - 2027-01-01
+
+- Show the plan goal in Mission Control by removing common Markdown and wave/slot prefixes before truncation. Use the first named task when the prefix occupies the whole line.
+- Ask planners and reviewers to keep the opening objective line and task names short and plain, with execution details below.
+
 ## 0.5.2 - 2027-01-01
 
 - Link execute tasks to GSD plans by ID prefix or an explicit `--plan PP-NN`. Mission Control marks active plans as working and excludes them from Up next.

@@ -111,8 +111,31 @@ def _v(x):
     return x.get("value") if isinstance(x, dict) else x
 
 
-def _first_line(text, n=140):
+def _first_line(text, n=None):
     return text.strip().splitlines()[0][:n] if isinstance(text, str) and text.strip() else None
+
+
+def _plan_title(plan):
+    # planning.inspect supplies only the first objective line, without a frontmatter title.
+    line = _first_line(plan.get("objective"))
+    if not line:
+        return None
+    line = re.sub(r"^(?:#{1,6}|[-*+])\s+", "", line)
+    line = re.sub(r"(?<!\w)(`|\*\*|__|\*|_)(?=\S)(.+?)(?<!\s)\1(?!\w)", r"\2", line)
+    # Require a slot or delimiter so ordinary goals like "Wave 2 support" survive.
+    line = re.sub(
+        r"^wave\s+\d+\b"
+        r"(?:\s*(?:[,:/|·\u2013\u2014-]\s*)?slot\s+\d+(?:/\d+)?\b|(?=\s*[:|\u2013\u2014-]))"
+        r"(?:\s*\([^)]*\))?\s*(?:[:|\u2013\u2014-]|\.(?=\s|$))?\s*",
+        "", line, flags=re.I,
+    )
+    if line:
+        return line[:140]
+    # A metadata-only objective has no visible goal. Use the first named task.
+    for task in plan.get("tasks") or []:
+        if isinstance(task, dict) and (name := _first_line(task.get("name"), 140)):
+            return name
+    return None
 
 
 def _phase_key(n):
@@ -132,7 +155,7 @@ def summarize(d, roadmap=None):
                     "id": p.get("id"),
                     "complete": bool(p.get("hasSummary")),
                     "wave": p.get("wave"),
-                    "title": _first_line(p.get("objective")),
+                    "title": _plan_title(p),
                     "tasks": [
                         {
                             "n": t.get("index"),

@@ -86,6 +86,11 @@ After discussion, continue through planning and independent review unless the us
 or project requires a pause. Correct findings and repeat focused checks until green.
 If a decision reports `independent: false`, record the gap and obtain an independent review.
 
+During planning and Gate 2 review, check each PLAN.md for a short plain-text goal on
+the first line of `<objective>` and a concise plain-text action in each task `<name>`.
+Move wave, slot, worktree and other execution details to later objective lines or
+the task body. Keep both labels free of Markdown and technical prefixes.
+
 For Gate 2 always dispatch the plan review with `--gate-phase N` and a fresh ID.
 Collect its report. On `Major issue: no` stop, show `/clear` and `/gsd-execute-phase N`
 on separate lines and end the turn. Never run those commands on the user's behalf.

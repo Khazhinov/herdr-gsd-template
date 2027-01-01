@@ -27,6 +27,14 @@ description: Context, ownership, concurrency, resource routing and verification 
 5. Owner accepts/rejects worker findings and performs state transitions.
 6. Ownership transfer requires a committed safe boundary and explicit marker change; never reconstruct from chat history.
 
+## Plan and task names
+
+When writing or revising a PLAN.md, start `<objective>` with one short plain-text line
+that states the outcome, for example `Restore saved filters after sign-in`. Mission Control
+uses this line as the plan title. Give each task a concise plain-text `<name>` describing
+its action. Keep Markdown, IDs, wave and slot labels, and worktree details out of both.
+Put execution details on subsequent objective lines or in the task's `<action>`.
+
 ## Parallelism
 
 1. External concurrency is bounded per agent by `max_parallel` in `.orchestration/agents.toml`.

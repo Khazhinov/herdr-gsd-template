@@ -918,6 +918,27 @@ class Planning(unittest.TestCase):
             tasks.save_task(c, {"id": "p04-01-foo", "state": "running"})
             self.assertNotEqual(after, state.planning_stamp(root))
 
+    def test_plan_titles_show_the_goal_before_truncation(self):
+        plans = [
+            {"objective": "**Wave 1 Slot 1/6 (isolated worktree, parallel execution):** Restore saved filters"},
+            {"objective": "## Wave 2 - Slot 3/6 (" + "x" * 150 + ") - **Export** `saved_items`"},
+            {"objective": "**Wave 3 Slot 2/4 (isolated worktree)**", "tasks": [{"name": "Import items"}]},
+            {"objective": "Wave 1: Keep starred items\nUse a separate worktree"},
+            {"objective": "Wave 2 support for read_only mode"},
+            {"objective": "Fix slot 1/6 in the **calendar**"},
+            {"objective": "**Wave 1 Slot 2/3** \u2014 _Keep_ .gitignore"},
+            {"objective": "Wave 1 Slot 1/2", "tasks": [{}]},
+            {"objective": "x" * 141},
+            {"objective": None},
+        ]
+        data = {"phases": [{"phase_id": "01", "plans": plans}]}
+        rows = state.summarize(data)["phases"][0]["plans"]
+        self.assertEqual([row["title"] for row in rows], [
+            "Restore saved filters", "Export saved_items", "Import items", "Keep starred items",
+            "Wave 2 support for read_only mode", "Fix slot 1/6 in the calendar",
+            "Keep .gitignore", None, "x" * 140, None,
+        ])
+
     def test_padded_phase_dirs_merge_with_roadmap_numbers(self):
         inspect = {"phases": [{"phase_id": "01", "plans": [{"id": "01-01", "hasSummary": True}]},
                               {"phase_id": "03.1", "plans": []}]}

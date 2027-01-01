@@ -251,6 +251,12 @@ to replace it. Projects using older publishers fall back to agent IDs.
 
 ### Mission Control
 
+Use the first line of `<objective>` in each PLAN.md for a short plain-text outcome,
+such as `Restore saved filters after sign-in`. Keep task `<name>` values short and
+put execution details on later lines. For older plans, the panel removes common
+Markdown and wave/slot prefixes. If only a wave/slot label remains in the source
+line, the panel uses the first named task.
+
 After installing or updating in an already open owner session, run
 `python3 scripts/session-start.py` once from the project root. Check for `"status": "ready"`.
 New sessions use the SessionStart hook. This starts the publisher or replaces a stale one.

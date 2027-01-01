@@ -38,7 +38,8 @@ files_modified: [a.txt]
 autonomous: true
 ---
 <objective>
-Plan a test
+**Wave 1 Slot 1/6 (isolated worktree):** Save the first file
+Run the test in isolation.
 </objective>
 <tasks>
 <task type="auto">
@@ -68,6 +69,7 @@ Plan a test
         assert state.gsd_query(root, tool, "config-get", "workflow." + key) == value, key
     result = state.planning(config.load(root))
     first = result["phases"][0]
+    assert first["plans"][0]["title"] == "Save the first file", result
     assert first["goal"] == "Show one task" and first["plans"][0]["tasks"][0]["name"] == "First task", result
     md = planning / "STATE.md"
     original = ("---\nstopped_at: release #42\n---\n## Current Position\n\nPhase: 1\n"
