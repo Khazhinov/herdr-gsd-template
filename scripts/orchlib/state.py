@@ -80,17 +80,33 @@ def live_planning(snapshot, workers):
     """Overlay current execution without changing the cached GSD snapshot."""
     if not snapshot.get("available"):
         return snapshot
-    busy = {t["plan"] for t in workers if t["state"] == "running" and t.get("plan")}
-    for index, phase in enumerate(snapshot["phases"]):
-        if _phase_key(phase["id"]) != _phase_key(snapshot["phase"]):
+    # Task files are ordered by ID. A retry supersedes older results for the same plan.
+    statuses = {}
+    for task in sorted(workers, key=lambda t: t.get("started_at") or 0):
+        plan = task.get("plan")
+        if not plan or task["state"] not in ("running", "complete", "incomplete"):
             continue
-        active = [p["id"] for p in phase["plans"] if p["id"] in busy and not p.get("complete")]
-        if active:
-            phases = snapshot["phases"].copy()
-            phases[index] = {**phase, "status": "executing"}
-            return {**snapshot, "phases": phases, "active_plans": active, "plan": active[0],
-                    "status": "executing", "stopped_at": None}
-    return snapshot
+        review = task.get("role") == "review"
+        if task["state"] == "running":
+            statuses[plan] = "reviewing" if review else "running"
+        elif task["state"] == "incomplete" or task.get("verdict") == "Major issue: yes":
+            statuses[plan] = "needs-fix"
+        else:
+            statuses[plan] = "reviewed" if review else "collected"
+
+    phases = snapshot["phases"].copy()
+    live = {**snapshot, "phases": phases}
+    for index, phase in enumerate(phases):
+        active = [p["id"] for p in phase["plans"] if p["id"] in statuses and not p.get("complete")]
+        if not active:
+            continue
+        plans = [{**p, "status": statuses[p["id"]]} if p["id"] in active else p
+                 for p in phase["plans"]]
+        phases[index] = {**phase, "plans": plans}
+        if _phase_key(phase["id"]) == _phase_key(snapshot["phase"]):
+            phases[index]["status"] = "executing"
+            live.update(active_plans=active, plan=active[0], status="executing", stopped_at=None)
+    return live
 
 
 def planning_stamp(root):

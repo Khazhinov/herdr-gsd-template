@@ -76,6 +76,16 @@ assert.equal(text.filter(s => s === "◐").length, 2);
 panel.header(snapshot, planning, first, {});
 assert.ok(text.some(s => s.includes("executing") && s.includes("04-01, 04-02")));
 text.length = 0;
+const wave = { phase: "4", phases: [{ id: "4", plans:
+  ["collected", "reviewing", "needs-fix", "reviewed", null, null].map((status, i) =>
+    ({ id: `04-0${i + 1}`, wave: 1, status, complete: i === 4, tasks: [{}] })) }] };
+assert.deepEqual(panel.upNext(wave, []).map(x => x.plan.id), ["04-06"]);
+panel.planTree(wave, [], {}, null);
+for (const label of ["collected", "reviewing", "needs fix", "reviewed", "✓", "○"]) {
+  assert.equal(text.filter(s => s === label).length, 1, label);
+}
+assert.equal(text.filter(s => s === "0/1").length, 1);
+text.length = 0;
 panel.limits({ providers: { "antigravity-3p": { available: true, windows: [
   { name: "5h", remaining_percent: 100, used_percent: 0 }, { name: "7d", remaining_percent: null },
 ] } } }, {}, false);

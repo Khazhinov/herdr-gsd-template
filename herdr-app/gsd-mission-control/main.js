@@ -29,6 +29,10 @@ const machineOf = (a) => (a.indexOf("/") < 0 ? null : a.slice(0, a.indexOf("/"))
 const qualify = (m, a) => (!a ? null : m && !a.includes("/") ? `${m}/${a}` : a);
 const inside = (path, root) => !!path && (path === root || path.startsWith(root + "/"));
 const samePhase = (a, b) => String(a).replace(/^0+(?=\d)/, "") === String(b).replace(/^0+(?=\d)/, "");
+const planStates = {
+  running: ["◐", "running"], collected: ["◑", "collected"], reviewing: ["◉", "reviewing"],
+  "needs-fix": ["!", "needs fix"], reviewed: ["◕", "reviewed"],
+};
 const busyPlans = (running) => new Set(running.filter(x => x.role === "execute").map(x => x.plan || x.id));
 const hasNode = (n, id) => !!n && typeof n === "object" && (n.id === id || (n.children || []).some((c) => hasNode(c, id)));
 // A shown block of that mod (herdr-agent-kit's agent-limits draws the same limits for every agent).
@@ -309,7 +313,7 @@ export default class MissionControl extends View {
       .child(div().pl(13).text_size(10.5).text_color(t.dim).child(`${agentLabel(s, x.agent)} · ${x.role} · ${elapsed}`));
   }
 
-  // ---- nearest plans that are neither done nor running
+  // ---- nearest plans with no execution yet
   upNext(p, running) {
     if (!p) return [];
     const busy = busyPlans(running);
@@ -317,7 +321,7 @@ export default class MissionControl extends View {
     for (const ph of p.phases || []) {
       if (ph.complete) continue;
       const plans = [...(ph.plans || [])].sort((a, b) => (a.wave || 0) - (b.wave || 0));
-      for (const pl of plans) if (!pl.complete && !busy.has(pl.id)) out.push({ phase: ph, plan: pl });
+      for (const pl of plans) if (!pl.complete && !planStates[pl.status] && !busy.has(pl.id)) out.push({ phase: ph, plan: pl });
       if (out.length >= 3) break;
     }
     return out.slice(0, 3);
@@ -359,19 +363,21 @@ export default class MissionControl extends View {
 
   planRow(ph, pl, busy, t, cx, nested) {
     const key = `pl-${pl.id}`;
-    const working = busy && busy.has(pl.id);
+    const status = pl.status || (busy && busy.has(pl.id) ? "running" : null);
+    const [glyph, label] = pl.complete ? ["✓"] : planStates[status] || ["○"];
+    const color = pl.complete ? t.done : status === "needs-fix" ? t.blocked : label ? t.working : t.dim;
     const tasks = pl.tasks || [];
     const doneT = pl.complete ? tasks.length : tasks.filter((x) => x.status === "done").length;
     const isOpen = !!this.open[key];
     const row = v_flex().gap(1)
       .child(h_flex().id(key).items_center().gap(6).pl(nested ? 28 : 0).py(1).rounded(4).hover((x) => x.bg(t.hover))
         .on_click((_e, cx) => this.toggle(key, cx))
-        .child(div().w(12).text_color(pl.complete ? t.done : working ? t.working : t.dim)
-          .child(pl.complete ? "✓" : working ? "◐" : "○"))
+        .child(div().w(12).text_color(color).child(glyph))
         .child(div().w(40).text_color(t.muted).child(pl.id))
         .child(div().flex_1().truncate().text_color(pl.complete ? t.muted : t.foreground).child(pl.title || ""))
         .when(!nested && pl.wave != null, (el) => el.child(this.pill(`w${pl.wave}`, t)))
-        .child(div().text_size(10.5).text_color(t.dim).child(tasks.length ? `${doneT}/${tasks.length}` : "")));
+        .child(div().text_size(10.5).text_color(label ? color : t.dim)
+          .child(label || (tasks.length ? `${doneT}/${tasks.length}` : ""))));
     if (isOpen) {
       for (const task of tasks) {
         const done = pl.complete || task.status === "done";

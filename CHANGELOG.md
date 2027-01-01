@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.4 - 2027-01-01
+
+- Keep collected plans visible in Mission Control and out of Up next while they await a summary. Show review progress, major findings and incomplete attempts for each plan in a wave.
+- Link new reviews dispatched with `--of` to the execute task's plan. Only a GSD summary marks the plan complete.
+
 ## 0.5.3 - 2027-01-01
 
 - Show the plan goal in Mission Control by removing common Markdown and wave/slot prefixes before truncation. Use the first named task when the prefix occupies the whole line.

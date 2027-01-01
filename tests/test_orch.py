@@ -723,8 +723,20 @@ class Lifecycle(unittest.TestCase):
             Path(task["report"]).parent.mkdir(parents=True, exist_ok=True)
             Path(task["report"]).write_text("Result: complete\n")
             self.run_orch("collect", task["id"])
-            self.assertEqual(json.loads(self.run_orch("status", "--json")[1])["planning"],
-                             cached.return_value)
+            def check_plan(status):
+                planning = json.loads(self.run_orch("status", "--json")[1])["planning"]
+                self.assertEqual(planning.get("active_plans"), ["04-01"])
+                self.assertEqual(planning["phases"][0]["plans"][0]["status"], status)
+
+            check_plan("collected")
+            peer = json.loads(self.run_orch("dispatch", self.task(), "--role", "review",
+                                            "--id", "peer", "--of", task["id"], "--json")[1])
+            self.assertEqual(peer["plan"], "04-01")
+            check_plan("reviewing")
+            Path(peer["report"]).write_text("Major issue: yes\n")
+            self.run_orch("collect", peer["id"])
+            check_plan("needs-fix")
+            self.assertEqual(cached.return_value["phases"][0]["plans"], [{"id": "04-01"}])
             self.assertEqual(cached.return_value["status"], "planned")
             self.assertEqual(cached.return_value["phases"][0]["status"], "planned")
 
@@ -896,6 +908,25 @@ class Planning(unittest.TestCase):
             {"id": "4", "plans": [{"id": tid} for tid in ("04-01", "04-02", "04-03")]},
             {"id": "4.1", "plans": [{"id": "04.1-03"}]}]}
         self.assertEqual(state.live_planning(snapshot, workers)["active_plans"], ["04-01", "04-02"])
+
+    def test_wave_waits_for_summaries_and_uses_latest_attempt(self):
+        plans = [{"id": f"04-0{i}", "complete": i == 5} for i in range(1, 7)]
+        snapshot = {"available": True, "phase": "04", "phases": [{"id": "4", "plans": plans}]}
+        workers = [
+            {"plan": "04-01", "role": "execute", "state": "incomplete"},
+            {"plan": "04-02", "role": "review", "state": "complete", "verdict": "Major issue: no"},
+            {"plan": "04-03", "role": "execute", "state": "running", "started_at": 3},
+            {"plan": "04-03", "role": "review", "state": "complete", "started_at": 2,
+             "verdict": "Major issue: yes"},
+            {"plan": "04-04", "role": "review", "state": "incomplete"},
+            {"plan": "04-05", "role": "execute", "state": "complete"},
+        ]
+        live = state.live_planning(snapshot, workers)
+        self.assertEqual(live["active_plans"], ["04-01", "04-02", "04-03", "04-04"])
+        self.assertEqual([p.get("status") for p in live["phases"][0]["plans"]],
+                         ["needs-fix", "reviewed", "running", "needs-fix", None, None])
+        self.assertTrue(all("status" not in p for p in plans))
+        self.assertEqual(state.live_planning(snapshot, workers[-1:]), snapshot)
 
     def test_execution_hides_old_resume_point_and_watches_non_markdown_changes(self):
         with tempfile.TemporaryDirectory() as tmp:

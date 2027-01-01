@@ -194,8 +194,10 @@ python3 scripts/orch.py worktree merge 14-01
 
 Mission Control links execute tasks such as `14-01`, `14-01-api` and `p14-01-api` to plan `14-01`.
 Use `--id api --plan 14-01` to set the plan explicitly. This overrides the ID prefix.
-Keep using the task ID for collect and merge. The dashboard reports all running plans in the
-current phase without writing to GSD planning files.
+Keep using the task ID for collect and merge. A review dispatched with `--role review --of api`
+inherits the plan of the execute task `api`. Mission Control shows the latest attempt as running,
+collected, reviewing, reviewed or needs fix (incomplete result or major issue). These plans stay
+out of Up next. Only a plan summary marks completion. The dashboard leaves GSD files unchanged.
 
 Step-by-step protocol for the owner agent, including GSD checkpoints: [orch-workers](.agents/skills/orch-workers/SKILL.md).
 

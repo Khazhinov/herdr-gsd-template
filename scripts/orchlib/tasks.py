@@ -492,7 +492,10 @@ def dispatch(
     body = Path(task_file).read_text()
     quotas = quota.all_quotas(cfg)
     ov = override_get(cfg).get(role)
-    excluded = quota.account(cfg, load_task(cfg, of)["agent"]) if of else None
+    target = load_task(cfg, of) if of else None
+    excluded = quota.account(cfg, target["agent"]) if target else None
+    if role == "review" and target and target.get("role") == "execute":
+        plan = target.get("plan") or task_plan("execute", of)
     with admission():
         data = ledger()
         if task_path(cfg, tid).exists():
