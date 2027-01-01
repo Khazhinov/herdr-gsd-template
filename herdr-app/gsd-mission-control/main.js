@@ -29,6 +29,7 @@ const machineOf = (a) => (a.indexOf("/") < 0 ? null : a.slice(0, a.indexOf("/"))
 const qualify = (m, a) => (!a ? null : m && !a.includes("/") ? `${m}/${a}` : a);
 const inside = (path, root) => !!path && (path === root || path.startsWith(root + "/"));
 const samePhase = (a, b) => String(a).replace(/^0+(?=\d)/, "") === String(b).replace(/^0+(?=\d)/, "");
+const busyPlans = (running) => new Set(running.filter(x => x.role === "execute").map(x => x.plan || x.id));
 const hasNode = (n, id) => !!n && typeof n === "object" && (n.id === id || (n.children || []).some((c) => hasNode(c, id)));
 // A shown block of that mod (herdr-agent-kit's agent-limits draws the same limits for every agent).
 const modShown = (n, mod) => !!n && typeof n === "object" && !n.hidden
@@ -230,7 +231,7 @@ export default class MissionControl extends View {
     const plans = phase && phase.plans || [];
     const done = plans.filter((plan) => plan.complete).length;
     const percent = plans.length ? Math.round(100 * done / plans.length) : 0;
-    const sub = p ? [p.milestone, p.phase && `phase ${p.phase}`, p.status].filter(Boolean).join(" · ") : "GSD not available";
+    const sub = p ? [p.milestone, p.phase && `phase ${p.phase}`, p.status, (p.active_plans || []).join(", ")].filter(Boolean).join(" · ") : "GSD not available";
     return v_flex().gap(3)
       .child(h_flex().items_center().gap(6)
         .child(div().flex_1().font_semibold().text_size(13.5).truncate().child(s.project))
@@ -311,7 +312,7 @@ export default class MissionControl extends View {
   // ---- nearest plans that are neither done nor running
   upNext(p, running) {
     if (!p) return [];
-    const busy = new Set(running.map((x) => x.id));
+    const busy = busyPlans(running);
     const out = [];
     for (const ph of p.phases || []) {
       if (ph.complete) continue;
@@ -324,7 +325,7 @@ export default class MissionControl extends View {
 
   // ---- phase > wave > plan > task, as deep as GSD knows it
   planTree(p, running, t, cx) {
-    const busy = new Set(running.map((x) => x.id));
+    const busy = busyPlans(running);
     const rows = [];
     for (const ph of p.phases || []) {
       const key = `ph-${ph.id}`;

@@ -64,6 +64,18 @@ assert.ok(text.includes("Phase 01 · 1/2") && text.includes("50%"));
 text.length = 0;
 panel.header(snapshot, { phase: "01", phases: [] }, first, {});
 assert.ok(!text.some(s => s.includes("%")));
+const planning = { phase: "04", status: "executing", active_plans: ["04-01", "04-02"],
+  phases: [{ id: "4", plans: ["04-01", "04-02", "04-03"].map(id => ({ id })) }] };
+const running = [{ role: "execute", id: "p04-01-foo", plan: "04-01" },
+  { role: "execute", id: "04-02" }, { role: "review", id: "04-03" }];
+assert.deepEqual(panel.upNext(planning, running).map(x => x.plan.id), ["04-03"]);
+text.length = 0;
+panel.open = {};
+panel.planTree(planning, running, {}, null);
+assert.equal(text.filter(s => s === "◐").length, 2);
+panel.header(snapshot, planning, first, {});
+assert.ok(text.some(s => s.includes("executing") && s.includes("04-01, 04-02")));
+text.length = 0;
 panel.limits({ providers: { "antigravity-3p": { available: true, windows: [
   { name: "5h", remaining_percent: 100, used_percent: 0 }, { name: "7d", remaining_percent: null },
 ] } } }, {}, false);

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.2 - 2027-01-01
+
+- Link execute tasks to GSD plans by ID prefix or an explicit `--plan PP-NN`. Mission Control marks active plans as working and excludes them from Up next.
+- Refresh the dashboard after dispatch, collection and GSD snapshot changes. Show parallel plans in the current phase and hide stale resume points during execution.
+
 ## 0.5.1 - 2027-01-01
 
 - Keep the status hub alive across transient filesystem errors, including on Python 3.14. Publish the pending update after recovery and exit if the project directory is gone.

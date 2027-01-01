@@ -21,6 +21,7 @@ from . import hc, quota, route
 from .config import project_name
 
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,27}$")
+PLAN_ID = r"[0-9]{2}(?:\.[0-9]+)?-[0-9]{2}"
 SENTINELS = ("Result: complete", "Result: incomplete", "Major issue: yes", "Major issue: no")
 OK_SENTINELS = ("Result: complete", "Major issue: no")
 DEFAULT_PASS_ENV = [
@@ -454,6 +455,18 @@ def additional_roots(cfg, agent, role, requested):
     return paths
 
 
+def task_plan(role, tid, plan=None):
+    if plan is not None:
+        if role != "execute" or not re.fullmatch(PLAN_ID, plan):
+            raise SystemExit("--plan requires an execute task and a PP-NN plan ID")
+        return plan
+    if role == "execute":
+        match = re.fullmatch(rf"p?({PLAN_ID})(?:-.+)?", tid)
+        if match:
+            return match.group(1)
+    return None
+
+
 def dispatch(
     cfg,
     task_file,
@@ -469,11 +482,13 @@ def dispatch(
     notify_owner=True,
     write_roots=(),
     gate_phase=None,
+    plan=None,
 ):
     if not ID_RE.match(tid):
         raise SystemExit(f"invalid task id {tid!r}: {ID_RE.pattern}")
     if gate_phase is not None and role != "review":
         raise SystemExit("--gate-phase requires review")
+    plan = task_plan(role, tid, plan)
     body = Path(task_file).read_text()
     quotas = quota.all_quotas(cfg)
     ov = override_get(cfg).get(role)
@@ -631,6 +646,7 @@ def dispatch(
         t = {
             "id": tid,
             "role": role,
+            "plan": plan,
             "weight": d["weight"],
             "agent": aid,
             "terminal": addr or name,
@@ -939,6 +955,8 @@ def refresh(cfg, terminals=None):
     by_name = {t.get("name"): t for t in terminals if t.get("name")}
     out = []
     for t in all_tasks(cfg):
+        if "plan" not in t:  # Tasks dispatched before plan metadata.
+            t["plan"] = task_plan(t.get("role"), t["id"])
         term = by_name.get(t.get("name"))
         st = (term or {}).get("status") or {}
         t["live"] = {

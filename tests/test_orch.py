@@ -706,6 +706,36 @@ class Lifecycle(unittest.TestCase):
         self.assertIn("# Summary", out)
         self.assertTrue((self.repo / "plan-output.txt").exists())
 
+    def test_execute_plan_snapshot(self):
+        args = ("dispatch", self.task(), "--role", "execute", "--no-worktree", "--json")
+        task = json.loads(self.run_orch(*args, "--id", "p04-01-foo")[1])
+        self.assertEqual(task.get("plan"), "04-01")
+        with mock.patch.object(state, "planning", return_value={
+            "available": True, "phase": "4", "status": "planned", "stopped_at": "old",
+            "phases": [{"id": "4", "status": "planned", "plans": [{"id": "04-01"}]}],
+        }) as cached:
+            snap = json.loads(self.run_orch("status", "--json")[1])
+            self.assertEqual(snap["tasks"][0]["plan"], "04-01")
+            self.assertEqual(snap["planning"]["plan"], "04-01")
+            self.assertEqual(snap["planning"]["status"], "executing")
+            self.assertEqual(snap["planning"]["phases"][0]["status"], "executing")
+            self.assertIsNone(snap["planning"]["stopped_at"])
+            Path(task["report"]).parent.mkdir(parents=True, exist_ok=True)
+            Path(task["report"]).write_text("Result: complete\n")
+            self.run_orch("collect", task["id"])
+            self.assertEqual(json.loads(self.run_orch("status", "--json")[1])["planning"],
+                             cached.return_value)
+            self.assertEqual(cached.return_value["status"], "planned")
+            self.assertEqual(cached.return_value["phases"][0]["status"], "planned")
+
+    def test_explicit_plan(self):
+        args = ("dispatch", self.task(), "--role", "execute", "--no-worktree", "--json")
+        with self.assertRaisesRegex(SystemExit, "--plan"):
+            self.run_orch(*args, "--id", "bad", "--plan", "04-02-extra")
+        self.run_orch(*args, "--id", "p04-01-foo", "--plan", "04-02")
+        s = json.loads(self.run_orch("status", "--json", "--no-planning")[1])
+        self.assertEqual(s["tasks"][0]["plan"], "04-02")
+
     def test_status_snapshot(self):
         self.run_orch("dispatch", self.task(), "--role", "review", "--id", "s1")
         rc, out = self.run_orch("status", "--json", "--no-planning")
@@ -854,6 +884,40 @@ class Lifecycle(unittest.TestCase):
 
 
 class Planning(unittest.TestCase):
+    def test_legacy_tasks_only_match_execute_plan_prefixes(self):
+        ids = ["04-01", "p04-02-bar", "04.1-03-fix", "other-04-02", "04-012", "p04-01x"]
+        old = [{"id": tid, "role": "execute", "state": "running"} for tid in ids]
+        old.append({"id": "04-03", "role": "review", "state": "running"})
+        with mock.patch.object(tasks, "all_tasks", return_value=old):
+            workers = tasks.refresh({}, [])
+        self.assertEqual([t["plan"] for t in workers],
+                         ["04-01", "04-02", "04.1-03", None, None, None, None])
+        snapshot = {"available": True, "phase": "04", "phases": [
+            {"id": "4", "plans": [{"id": tid} for tid in ("04-01", "04-02", "04-03")]},
+            {"id": "4.1", "plans": [{"id": "04.1-03"}]}]}
+        self.assertEqual(state.live_planning(snapshot, workers)["active_plans"], ["04-01", "04-02"])
+
+    def test_execution_hides_old_resume_point_and_watches_non_markdown_changes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / ".planning"
+            folder.mkdir()
+            (folder / "STATE.md").write_text("---\nstopped_at: planned\n---\n")
+            c = cfg()
+            c["root"] = root
+            data = {"schema_version": 1, "active": {"status": {"value": "executing"}}}
+            with mock.patch.object(state, "gsd_tools", return_value="fake"), mock.patch.object(
+                    state, "gsd_query", return_value=data):
+                self.assertIsNone(state.planning(c)["stopped_at"])
+                data["active"]["status"]["value"] = "paused"
+                self.assertEqual(state.planning(c)["stopped_at"], "planned")
+            before = state.planning_stamp(root)
+            (folder / "state.json").write_text("{}")
+            after = state.planning_stamp(root)
+            self.assertNotEqual(before, after)
+            tasks.save_task(c, {"id": "p04-01-foo", "state": "running"})
+            self.assertNotEqual(after, state.planning_stamp(root))
+
     def test_padded_phase_dirs_merge_with_roadmap_numbers(self):
         inspect = {"phases": [{"phase_id": "01", "plans": [{"id": "01-01", "hasSummary": True}]},
                               {"phase_id": "03.1", "plans": []}]}

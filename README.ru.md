@@ -191,6 +191,11 @@ python3 scripts/orch.py collect 14-01              # доказательств�
 python3 scripts/orch.py worktree merge 14-01
 ```
 
+Mission Control связывает задачи execute с ID `14-01`, `14-01-api` и `p14-01-api` с планом `14-01`.
+Чтобы задать план явно, укажите `--id api --plan 14-01`. Этот параметр имеет приоритет над префиксом ID.
+Для collect и merge используйте ID задачи. Панель показывает все выполняемые планы текущей фазы,
+не меняя файлы планирования GSD.
+
 Пошаговый протокол для агента-владельца, включая точки GSD: [orch-workers](.agents/skills/orch-workers/SKILL.md).
 
 ### Квоты

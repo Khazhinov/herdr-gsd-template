@@ -116,6 +116,7 @@ def cmd_dispatch(cfg, a):
         of=a.of,
         write_roots=a.write_root,
         gate_phase=a.gate_phase,
+        plan=a.plan,
     )
     if not out(t, a.json):
         print(f"{t['id']}: {t['agent']} in {t['terminal']} cwd={t['cwd']}")
@@ -397,8 +398,9 @@ def render(s, color=True):
         L.append("")
         L.append(c("1", "GSD"))
         if p.get("available"):
+            plans = ", ".join(p.get("active_plans", [])) or p.get("plan")
             L.append(
-                f"  milestone {p.get('milestone')}  phase {p.get('phase')}  plan {p.get('plan')}  "
+                f"  milestone {p.get('milestone')}  phase {p.get('phase')}  plan {plans}  "
                 f"status {p.get('status')}"
             )
             for ph in p.get("phases", [])[-4:]:
@@ -466,7 +468,6 @@ def cmd_watch(cfg, a):
     tty = sys.stdout.isatty() and not a.quiet
     last_q, last_plan, plan, rev = 0.0, 0.0, None, 0
     quotas = None
-    planning_dir = cfg["root"] / ".planning"
     plan_mtime = None
     retry = False
     while True:
@@ -511,7 +512,7 @@ def cmd_watch(cfg, a):
                 quotas = quotas or {}
             last_q, changed = now, True
         try:
-            m = max((p.stat().st_mtime for p in planning_dir.rglob("*.md")), default=0)
+            m = state.planning_stamp(cfg["root"])
         except OSError:
             m = 0
         if plan is None or m != plan_mtime or now - last_plan > 300:
@@ -531,7 +532,7 @@ def cmd_watch(cfg, a):
         )
         try:
             s = state.compose(cfg, quotas, with_planning=False, terminals=terms)
-            s["planning"] = plan
+            s["planning"] = state.live_planning(plan, s["tasks"])
             rev += 1
             state.publish(cfg, s, hub=hub, rev=rev, terminals=terms)
             if a.hub:
@@ -743,6 +744,7 @@ def main(argv=None):
     s.add_argument("task")
     s.add_argument("--role", required=True)
     s.add_argument("--id", required=True)
+    s.add_argument("--plan", help="GSD plan ID (PP-NN) for an execute task")
     s.add_argument("--agent")
     s.add_argument("--heavy", action="store_true")
     s.add_argument("--light", action="store_true")

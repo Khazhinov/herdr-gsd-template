@@ -71,7 +71,40 @@ def planning(cfg):
         roadmap = gsd_query(root, tool, "roadmap", "analyze")
     except (OSError, subprocess.SubprocessError, json.JSONDecodeError):
         roadmap = {}
-    return {"available": True, "stopped_at": stopped_at(root), **summarize(data, roadmap)}
+    summary = summarize(data, roadmap)
+    resume = None if summary["status"] == "executing" else stopped_at(root)
+    return {"available": True, "stopped_at": resume, **summary}
+
+
+def live_planning(snapshot, workers):
+    """Overlay current execution without changing the cached GSD snapshot."""
+    if not snapshot.get("available"):
+        return snapshot
+    busy = {t["plan"] for t in workers if t["state"] == "running" and t.get("plan")}
+    for index, phase in enumerate(snapshot["phases"]):
+        if _phase_key(phase["id"]) != _phase_key(snapshot["phase"]):
+            continue
+        active = [p["id"] for p in phase["plans"] if p["id"] in busy and not p.get("complete")]
+        if active:
+            phases = snapshot["phases"].copy()
+            phases[index] = {**phase, "status": "executing"}
+            return {**snapshot, "phases": phases, "active_plans": active, "plan": active[0],
+                    "status": "executing", "stopped_at": None}
+    return snapshot
+
+
+def planning_stamp(root):
+    # Task writes atomically replace files, changing the directory mtime even
+    # when the last terminal event arrived before dispatch or collect saved.
+    def stamp(path):
+        try:
+            return path.stat().st_mtime_ns
+        except OSError:
+            return 0
+
+    folder = root / ".planning"
+    markdown = max((stamp(p) for p in folder.rglob("*.md")), default=0)
+    return markdown, stamp(folder / "state.json"), stamp(root / ".orchestration/runtime/tasks")
 
 
 def _v(x):
@@ -275,6 +308,7 @@ def compose(cfg, quotas=None, with_planning=True, terminals=None):
     with tasks.admission():
         data = tasks.ledger()
     routes = tasks.preview(cfg, quotas, overrides=overrides, ledger_data=data)
+    workers = tasks.refresh(cfg, terms)
     return {
         "schema": 1,
         "project": project_name(cfg),
@@ -309,6 +343,7 @@ def compose(cfg, quotas=None, with_planning=True, terminals=None):
                 for k in (
                     "id",
                     "role",
+                    "plan",
                     "agent",
                     "state",
                     "terminal",
@@ -327,13 +362,13 @@ def compose(cfg, quotas=None, with_planning=True, terminals=None):
                 )
             }
             | {"startup_ok": (t.get("startup") or {}).get("ok")}
-            for t in tasks.refresh(cfg, terms)
+            for t in workers
         ],
         "tools": tools,
         "advice": advice.compute(
-            cfg, quotas, sum(1 for t in tasks.all_tasks(cfg) if t.get("state") == "running")
+            cfg, quotas, sum(1 for t in workers if t.get("state") == "running")
         ),
-        "planning": planning(cfg) if with_planning else None,
+        "planning": live_planning(planning(cfg), workers) if with_planning else None,
     }
 
 

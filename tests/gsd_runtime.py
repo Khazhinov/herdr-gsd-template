@@ -84,4 +84,8 @@ Plan a test
     subprocess.run(["node", str(tool), "query", "state.begin-phase", "--phase", "1",
                     "--name", "Demo", "--plans", "1"], cwd=root, check=True)
     assert "Executing Phase 1" in md.read_text()
+    snapshot = state.planning(config.load(root))
+    assert snapshot["status"] == "executing" and snapshot["stopped_at"] is None
+    live = state.live_planning(snapshot, [{"state": "running", "plan": "01-01"}])
+    assert live["active_plans"] == ["01-01"] and live["phases"][0]["status"] == "executing"
     print("GSD policy, phase state and dashboard: PASS")
